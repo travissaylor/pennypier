@@ -1,5 +1,7 @@
 import type { BufferGeometry, Object3D } from 'three';
 import { C, Kit, M } from './kit.ts';
+import { RIDES } from './rides.ts';
+import { STALLS } from './stalls.ts';
 import { barrel, board, crate, ends, flag, flowers, gable, glass, grander, jug, lantern, lemon, lemonCrate, planks, shelf, shop } from './parts.ts';
 
 export interface Move { t: number; dt: number; on: boolean; /** How far through its run a ride is, 0 to 1. */ run: number; /** Turns up slowly to 1 while running. */ go: number; spin: number; wind: number; night: number; pick: string; busy: boolean }
@@ -37,6 +39,7 @@ export const MODELS: Record<string, Maker> = {
   shade({ a, b }) { const k = kit(); k.ink(C.dark, M.wood); for (const [x, z, h] of [[-0.72, 0.7, 2.0], [0.72, 0.7, 2.25], [-0.72, -0.7, 2.35], [0.72, -0.7, 2.05]] as const) k.cyl(x, 0, z, 0.045, h, 7); const n = 8, A = a || C.coral, B = b || C.cream, H = (u: number, v: number) => (1 - u) * (1 - v) * 1.95 + u * (1 - v) * 2.2 + (1 - u) * v * 2.3 + u * v * 2.0 - Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.12; for (let i = 0; i < n; i++) { k.ink(i % 2 ? A : B, M.cloth, 0.08); for (let j = 0; j < 4; j++) { const u0 = i / n, u1 = (i + 1) / n, v0 = j / 4, v1 = (j + 1) / 4, P = (u: number, v: number): [number, number, number] => [-0.8 + u * 1.6, H(u, v), 0.78 - v * 1.56]; k.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), true); } } k.ink(C.honey, M.wood).box(0, 0.36, -0.1, 1.2, 0.06, 0.4, 0.02); for (const x of [-0.45, 0.45]) k.box(x, 0, -0.1, 0.07, 0.36, 0.34, 0.015); return { still: k, h: 2.35 }; },
   lamp() { const k = kit(); k.ink(C.teal).lathe(0, 0, 0, [[0, 0], [0.2, 0], [0.2, 0.06], [0.13, 0.12], [0.1, 0.34], [0.12, 0.38], [0.06, 0.46], [0.05, 2.1], [0.08, 2.14], [0.05, 2.2], [0.045, 2.62], [0, 2.66]], 10); for (const s of [1, -1]) { k.ink(C.teal).pipe([[0, 2.3, 0], [s * 0.2, 2.46, 0], [s * 0.42, 2.44, 0], [s * 0.5, 2.34, 0]], 0.026, 5); k.ink(C.iron, M.metal).cone(s * 0.5, 2.27, 0, 0.14, 0.12, 10); k.ink(C.bulb, M.bulb).ball(s * 0.5, 2.19, 0, 0.115, 9); } k.ink(C.brass, M.gold).ball(0, 2.72, 0, 0.07, 8); flowers(k, 0, 1.72, 0, 0.34, 0.34, 6); return { still: k, h: 2.8, lights: [{ x: 0, y: 2.2, z: 0, r: 7, hex: C.bulb }] }; },
 };
+Object.assign(MODELS, STALLS, RIDES);
 /** Colors for a building: its own, or the paint it has been given. */
 export const dress = (lv: number, pick = '', paint?: { a: number; b: number; c: number }): Dress => ({ lv, pick, a: paint?.a ?? 0, b: paint?.b ?? 0, c: paint?.c ?? 0 });
 void lantern; void crate;

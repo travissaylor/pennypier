@@ -11,6 +11,8 @@ export const C = {
 const V = new Vector3(), W = new Vector3(), N = new Vector3();
 /** Builds small painted models out of turned and planed parts, and merges them into one mesh. */
 export class Kit {
+  /** Turned down while building the plainer figures that are drawn from far away and as shadows. */
+  static fine = 1;
   p: number[] = []; n: number[] = []; c: number[] = []; k: number[] = []; u: number[] = []; i: number[] = [];
   /** Every bulb, so that it can be given a halo after dark: x, y, z, size and color. */
   glints: [number, number, number, number, number][] = []; private hex = 0;
@@ -50,6 +52,7 @@ export class Kit {
   }
   /** Turned on a lathe: pairs of radius and height, bottom to top. */
   lathe(x: number, y: number, z: number, prof: number[][], seg = 14, sharp = false, arc = Math.PI * 2, from = 0): this {
+    if (Kit.fine < 1) seg = seg < 4 ? seg : Math.max(4, Math.round(seg * Kit.fine));
     if (this.mat === M.bulb) { let r = 0, a = 1e9, b = -1e9; for (const [q, h] of prof) { r = Math.max(r, q); a = Math.min(a, h); b = Math.max(b, h); } V.set(x, y + (a + b) / 2, z).applyMatrix4(this.m); this.glints.push([V.x, V.y, V.z, r * this.m.getMaxScaleOnAxis(), this.hex]); }
     const s = this.flip(), n = prof.length, tint = 0.97 + this.rnd() * 0.06; let along = 0;
     const row = (r: number, h: number, nr: number, nh: number, v: number): number => { const at = this.p.length / 3; for (let j = 0; j <= seg; j++) { const a = from + (j / seg) * arc; this.v(x + Math.sin(a) * r, y + h, z + Math.cos(a) * r, Math.sin(a) * nr, nh, Math.cos(a) * nr, v, a * Math.max(0.2, r), tint); } return at; };
@@ -64,7 +67,7 @@ export class Kit {
   }
   /** A round post or drum with softened rims. */
   cyl(x: number, y: number, z: number, r: number, h: number, seg = 12, r2 = r): this { const b = Math.min(0.03, r * 0.3, h * 0.3); return this.lathe(x, y, z, [[0, 0], [r - b, 0], [r, b], [r2, h - b], [Math.max(0, r2 - b), h], [0, h]], seg); }
-  ball(x: number, y: number, z: number, r: number, seg = 12, sy = 1): this { const p: number[][] = [], n = Math.max(4, Math.round(seg * 0.6)); for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (i / n) * Math.PI; p.push([Math.max(0.0001, Math.cos(a) * r), Math.sin(a) * r * sy]); } return this.lathe(x, y, z, p, seg); }
+  ball(x: number, y: number, z: number, r: number, seg = 12, sy = 1): this { if (this.mat === M.bulb && r < 0.09) return this.lathe(x, y, z, [[0.0001, -r], [r, 0], [0.0001, r]], 5); const p: number[][] = [], n = Math.max(3, Math.round(seg * 0.6 * Kit.fine)); for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (i / n) * Math.PI; p.push([Math.max(0.0001, Math.cos(a) * r), Math.sin(a) * r * sy]); } return this.lathe(x, y, z, p, seg); }
   cone(x: number, y: number, z: number, r: number, h: number, seg = 14): this { return this.lathe(x, y, z, [[r, 0], [0.001, h]], seg); }
   /** A bar between two points. */
   bar(a: [number, number, number], b: [number, number, number], r = 0.04, seg = 6): this {
@@ -122,6 +125,8 @@ export class Kit {
     const L = this.glints; if (!L.length) return null; const g = new BufferGeometry(), p = new Float32Array(L.length * 12), q = new Float32Array(L.length * 12), c = new Uint8Array(L.length * 16), i: number[] = []; L.forEach(([x, y, z, r, h], n) => { for (let v = 0; v < 4; v++) { const o = (n * 4 + v) * 3; p[o] = x; p[o + 1] = y; p[o + 2] = z; q[o] = v & 1 ? 1 : -1; q[o + 1] = v & 2 ? 1 : -1; q[o + 2] = r; const e = (n * 4 + v) * 4; c[e] = (h >> 16) & 255; c[e + 1] = (h >> 8) & 255; c[e + 2] = h & 255; c[e + 3] = (n * 53) % 255; } i.push(n * 4, n * 4 + 1, n * 4 + 3, n * 4, n * 4 + 3, n * 4 + 2); });
     g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('corner', new BufferAttribute(q, 3)); g.setAttribute('tone', new BufferAttribute(c, 4, true)); g.setIndex(i); g.computeBoundingSphere(); return g;
   }
+  /** The same model cut into pieces, so that the parts out of sight need not be drawn. */
+  pieces(where: (x: number, z: number) => number, n: number): Kit[] { const out = Array.from({ length: n }, () => new Kit()), seen = out.map(() => new Map<number, number>()); for (let t = 0; t < this.i.length; t += 3) { const a = this.i[t] * 3, q = Math.min(n - 1, where(this.p[a], this.p[a + 2])), k = out[q]; for (let j = 0; j < 3; j++) { const v = this.i[t + j]; let w = seen[q].get(v); if (w === undefined) { w = k.p.length / 3; seen[q].set(v, w); for (let e = 0; e < 3; e++) { k.p.push(this.p[v * 3 + e]); k.n.push(this.n[v * 3 + e]); } for (let e = 0; e < 4; e++) k.c.push(this.c[v * 4 + e]); k.k.push(this.k[v * 2], this.k[v * 2 + 1]); k.u.push(this.u[v * 2], this.u[v * 2 + 1]); } k.i.push(w); } } return out; }
   geometry(): BufferGeometry {
     const g = new BufferGeometry(), q = this.p.length / 3, c = new Uint8Array(q * 4), n = new Int8Array(q * 4), k = new Uint8Array(q * 4); for (let i = 0; i < q * 4; i++) c[i] = Math.max(0, Math.min(255, Math.round(this.c[i] * 255))); for (let i = 0; i < q; i++) { for (let j = 0; j < 3; j++) n[i * 4 + j] = Math.round(this.n[i * 3 + j] * 127); k[i * 4] = this.k[i * 2]; k[i * 4 + 1] = Math.round(this.k[i * 2 + 1] * 255); }
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new BufferAttribute(n, 4, true)); g.setAttribute('tone', new BufferAttribute(c, 4, true)); g.setAttribute('kind', new BufferAttribute(k, 4)); g.setAttribute('uv', new BufferAttribute(new Float32Array(this.u), 2)); g.setIndex(q > 65535 ? new BufferAttribute(new Uint32Array(this.i), 1) : new BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
