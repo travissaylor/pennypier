@@ -69,7 +69,7 @@ export class Day {
     const n = Math.ceil(this.length / 0.5) + 2; [this.beauty, this.noise, this.lit, this.shade, this.lee, this.bin, this.litterAt] = Array.from({ length: 7 }, () => new Float32Array(n)) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
     const land = new Set<string>(); for (const p of g.buildings) if (DEF[p.def].landmark) land.add(p.def); this.landmarks = land.size;
     for (const p of g.buildings) this.add(p);
-    if (g.works.includes('tram')) this.tram = { z: 1, dir: 1, riders: 0 };
+    if (g.works.includes('tram')) this.tram = { z: 3, dir: 1, riders: 0 };
     this.want = this.schedule(); this.gullAt = this.r.chance(0.5) ? Math.floor(this.len * this.r.range(0.25, 0.8)) : -1;
     this.report = { day: g.day, heads: 0, parties: 0, kinds: each(() => 0), took: 0, goods: 0, wages: 0, extra: 0, cups: 0, cupTook: 0, cupQ: 0, mood: 0, moods: [], tally: { n: {}, lost: {} }, by: {}, soldOutAt: 0, soldOutOf: '', broke: 0, sick: 0, catches: 0, peak: 0, litter: 0, swept: 0, shooed: 0, mended: 0, bells: 0, reg: {}, weather: g.weather, poster: g.poster, best: 0, rides: 0, hot: 0, far: 0, bench: 0, wins: 0, dearNo: 0, loo: 0, helloes: 0, rideTop: 0, through: 0, dearCups: 0 };
   }
@@ -342,7 +342,7 @@ export class Day {
   private note(v: Visitor, what: string): void { this.report.reg[v.reg]?.push(what); }
   private drop(v: Visitor): void { if (!['cup', 'fry', 'ices', 'sweet', 'oyster', 'tea'].includes(v.hold) || v.z < 0.5) return; if (this.r.chance(clamp(0.5 * this.g.mods.litter - this.at(this.bin, v.z), 0, 1))) this.spill(v.x, v.z, v.hold === 'cup' || v.hold === 'tea' ? 0 : 1); }
   private spill(x: number, z: number, what: number): void { this.litter.push({ id: this.litterId++, x: clamp(x + this.r.range(-0.4, 0.4), -1.9, 1.9), z: z + this.r.range(-0.3, 0.3), what }); this.report.litter++; this.events.push({ t: 'litter', x, z }); if (this.litter.length > 60) this.litter.shift(); if (this.g.mods.sweeper && this.litter.length > 3 && this.r.chance(this.g.mods.sweeper)) this.litter.shift(); }
-  private runTram(): void { const t = this.tram!; t.z += t.dir * 5.4 * DT; if (t.z > this.length - 1.5) { t.dir = -1; } else if (t.z < 1) t.dir = 1; }
+  private runTram(): void { const t = this.tram!; t.z += t.dir * 5.4 * DT; if (t.z > this.length - 1.5) { t.dir = -1; } else if (t.z < 3) t.dir = 1; }
   private gullComes(): void { const v = this.visitors.find((q) => ['fry', 'ices', 'sweet'].includes(q.hold) && q.state === 'walk'); if (!v) { this.gullAt = this.t + 60; return; } this.gull = { x: v.x, z: v.z, t: 5 }; v.hold = ''; v.mood -= 7; this.say(v, 'gull'); this.events.push({ t: 'gull', x: v.x, z: v.z }); }
 
   // ---- What the player can do while it runs ----
