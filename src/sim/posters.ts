@@ -2,7 +2,7 @@ import type { Kind } from './kinds.ts';
 import { isWet, type Weather } from './weather.ts';
 
 /** What the pier looks like to a poster that asks something of it. */
-export interface Has { ids: Set<string>; lamps: number; benches: number; thrill: number; gentle: number; indoor: number }
+export interface Has { ids: Set<string>; lamps: number; benches: number; thrill: number; gentle: number; indoor: number; /** Things that are nice to look at. */ pretty: number }
 export interface Poster {
   id: string; name: string; line: string;
   /** Who it brings, as a multiple of the usual number. */
@@ -26,6 +26,8 @@ export const POSTERS: Poster[] = [
   { id: 'band', name: 'Band night', line: 'Dancing until ten.', brings: { couple: 2.1, elder: 1.7, tripper: 1.4, teen: 1.2 }, needs: 'A bandstand and four lamps', ready: (h) => h.ids.has('band') && h.lamps >= 4, suits: (w) => (dry(w.parts[2]) ? (w.wind >= 2 ? 0.5 : 1.2) : 0.1), when: 'Dry, still evenings', cost: 0.07 },
   { id: 'elders', name: 'Old-timers\u2019 tea', line: 'The good cups come out.', brings: { elder: 3.4, angler: 1.4, teen: 0.55, kid: 0.8 }, needs: 'A tea room and three benches', ready: (h) => h.ids.has('tea') && h.benches >= 3, suits: (w) => (w.parts[1] === 'storm' ? 0.2 : w.temp > 88 ? 0.5 : isWet(w.parts[1]) ? 0.8 : 1.1), when: 'Mild days in the week', cost: 0.04 },
   { id: 'thrill', name: 'Daredevil day', line: 'Not for the faint of stomach.', brings: { teen: 2.8, tripper: 1.5, kid: 1.2, elder: 0.45, family: 0.75 }, needs: 'Rides worth screaming on', ready: (h) => h.thrill >= 110, suits: (w) => (w.wind >= 3 || w.parts[1] === 'storm' ? 0.05 : isWet(w.parts[1]) ? 0.4 : 1.1), when: 'Dry days without a gale', cost: 0.07 },
+  { id: 'castle', name: 'Sandcastle prize', line: 'Flags provided. Moats encouraged.', brings: { family: 2.1, kid: 2, elder: 1.2, teen: 0.8, angler: 0.8 }, needs: '', ready: () => true, suits: (w) => (isWet(w.parts[0]) || isWet(w.parts[1]) || w.wind >= 2 ? 0.1 : w.temp > 90 ? 0.5 : w.temp >= 70 ? 1.2 : 0.4), when: 'Dry, warm days without wind', cost: 0.05 },
+  { id: 'sketch', name: 'Sketching day', line: 'Bring a pencil. The light is free.', brings: { elder: 2.1, couple: 1.9, tripper: 1.5, kid: 0.8, teen: 0.8 }, needs: 'Three pretty things', ready: (h) => h.pretty >= 3, suits: (w) => (isWet(w.parts[1]) || w.wind >= 2 ? 0.15 : w.parts[1] === 'cloud' || w.parts[1] === 'fog' ? 1.35 : w.temp > 84 ? 0.5 : 0.75), when: 'Soft light: cloud or fog, and no wind', cost: 0.05 },
   { id: 'lantern', name: 'Lantern evening', line: 'Bring a light. Leave a wish.', brings: { couple: 2.7, family: 1.6, elder: 1.5, tripper: 1.4 }, needs: 'Six lamps', ready: (h) => h.lamps >= 6, suits: (w) => (w.wind >= 2 || !dry(w.parts[2]) ? 0.1 : w.parts[2] === 'clear' ? 1.3 : 0.9), when: 'Clear evenings without wind', cost: 0.08 },
   { id: 'boat', name: 'Excursion boat', line: 'Two hundred hats on deck.', brings: { tripper: 3.6, couple: 1.2 }, needs: 'A landing stage', ready: (h) => h.ids.has('landing'), suits: (w) => (w.wind >= 2 || w.parts[1] === 'fog' || w.parts[1] === 'storm' ? 0.1 : isWet(w.parts[1]) ? 0.5 : 1.15), when: 'Calm water and a clear view', cost: 0.09 },
 ];

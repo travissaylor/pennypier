@@ -79,7 +79,7 @@ export class Day {
 
   private add(p: Placed): void {
     const g = this.g, d = DEF[p.def], z = (p.bay + d.bays / 2) * BAY, x = p.side * WALK, hand = p.hand ? g.hands[p.hand] : null, you = g.post === p.id, loves = hand?.loves.includes(p.def) ? 1.12 : 1;
-    const stance = STANCE[g.stance].price, base = d.id === 'stand' || d.id === 'barrow' ? 0 : d.id === 'scope' || d.id === 'well' ? d.price : Math.round((d.price * LEVEL.price[p.level] * stance * g.mods.price * (g.poster === 'family' && isRide(d) ? 0.72 : g.poster === 'penny' ? 0.68 : 1)) / 5) * 5;
+    const stance = STANCE[g.stance].price, base = d.id === 'stand' || d.id === 'barrow' ? 0 : d.id === 'scope' || d.id === 'well' || d.id === 'faceboard' ? d.price : Math.round((d.price * LEVEL.price[p.level] * stance * g.mods.price * (g.poster === 'family' && isRide(d) ? 0.72 : g.poster === 'penny' ? 0.68 : 1)) / 5) * 5;
     const pace = isRide(d) && d.id !== 'wheel' && d.id !== 'coaster' ? PACE[p.pick] : null, tr = d.id === 'coaster' ? g.track : null;
     const l: Live = {
       p, d, z, x, queue: [], busy: 0, pick: d.picks?.find((q) => q.id === p.pick) ?? d.picks?.[0] ?? null, level: p.level, price: tr ? Math.round((base * (0.5 + tr.thrill / 90)) / 5) * 5 : base, you,
@@ -270,6 +270,7 @@ export class Day {
     if (d.id === 'loo') { v.need.loo = 0; v.mood += 4; l.served += v.size; this.report.loo += v.size; return true; }
     if (d.id === 'stand' || d.id === 'barrow') return this.pour(v, l);
     if (d.id === 'scope') { if (v.purse < l.price) return false; this.pay(v, l, l.price, 0); v.need.fun -= 0.25; v.mood += g.mods.whale ? 14 : 5; l.sold++; this.say(v, g.mods.whale ? 'wow' : 'view'); return true; }
+    if (d.id === 'faceboard') { if (v.purse < l.price * v.size) return false; this.pay(v, l, l.price * v.size, 0); v.need.fun -= 0.16; v.mood += 7; l.sold += v.size; return true; }
     if (d.id === 'well') { if (v.purse < l.price) return false; this.pay(v, l, l.price * v.size, 0); v.need.fun -= 0.12; v.mood += 5; l.sold += v.size; return true; }
     const c = this.ctx(), fit = d.id === 'oyster' ? 1 : isRide(d) ? clamp(l.pick?.fit(c, v.kind) ?? 1, 0.5, 1.4) : (l.pick?.fit(c, v.kind) ?? 1), need = v.need[d.need], units = d.need === 'keep' || d.need === 'fish' ? 1 : v.size;
     if (d.id === 'oyster' && l.plates < units) { if (!l.out) { l.out = true; this.events.push({ t: 'soldout', b: l.p.id, what: 'oysters' }); } this.lose('sold', l.price * units, l); this.say(v, 'sold'); v.mood -= 3; return false; }

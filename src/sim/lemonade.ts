@@ -20,6 +20,9 @@ export const EXTRAS: Extra[] = [
   { id: 'honey', name: 'Heather honey', cost: 6, hint: 'Old-timers and anglers close their eyes when they drink it.', from: 'Mags Perrow' },
   { id: 'lavender', name: 'Lavender', cost: 6, hint: 'Couples, and anyone out for the evening.', from: 'Iris and Jonah' },
   { id: 'chili', name: 'Chili', cost: 3, hint: 'Teenagers will not shut up about it.', from: 'Roz Tarn' },
+  { id: 'cucumber', name: 'Cucumber', cost: 3, hint: 'Clean and green. Old-timers and couples on a warm day.', from: 'the allotments' },
+  { id: 'cherry', name: 'Black cherry', cost: 5, hint: 'Teenagers and children, and it stains.', from: 'the orchard' },
+  { id: 'cinnamon', name: 'Cinnamon', cost: 4, hint: 'Made for the kettle. Everyone likes it below 68°.', from: 'the bakery' },
   { id: 'smoke', name: 'Smoked lemon', cost: 7, hint: 'For fog and long nights.', from: 'Foghorn Point' },
   { id: 'blossom', name: 'Orange blossom', cost: 8, hint: 'Day-trippers write home about it.', from: 'Cinder Cove' },
 ];
@@ -54,6 +57,9 @@ function extra(id: string, k: Kind, s: Sip): number {
     case 'honey': return { elder: 0.36, angler: 0.3, couple: 0.1, family: 0.04, tripper: 0.04, kid: 0, teen: -0.14 }[k];
     case 'lavender': return (k === 'couple' ? 0.3 : k === 'elder' ? 0.14 : k === 'tripper' ? 0.1 : -0.1) + (s.dark ? 0.18 : 0);
     case 'chili': return { teen: 0.44, tripper: 0.16, couple: 0.02, angler: 0.08, family: -0.24, elder: -0.24, kid: -0.3 }[k];
+    case 'cucumber': return { elder: 0.24, couple: 0.22, tripper: 0.12, angler: 0.02, family: 0.02, teen: -0.08, kid: -0.2 }[k] + (s.temp >= 78 ? 0.08 : -0.06);
+    case 'cherry': return { teen: 0.32, kid: 0.3, tripper: 0.1, family: 0.1, couple: 0.08, elder: -0.14, angler: -0.16 }[k];
+    case 'cinnamon': return s.temp < 68 ? (s.kettle ? 0.34 : 0.22) : s.dark ? 0.06 : -0.1;
     case 'smoke': return (s.fog ? 0.34 : 0) + (s.dark ? 0.18 : -0.04);
     case 'blossom': return { tripper: 0.36, couple: 0.18, family: 0.06, elder: 0.06, teen: -0.06, kid: 0, angler: -0.16 }[k];
   }

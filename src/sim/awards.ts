@@ -40,7 +40,7 @@ export const AWARDS: Award[] = [
   A('name60', 'craft', 'heart', 'Well thought of', 'Earn a good name of 60.', (g) => [Math.round(g.pier.name), 60]),
   A('name80', 'craft', 'hearts', 'The good kind of famous', 'Earn a good name of 80.', (g) => [Math.round(g.pier.name), 80], ['paint:peach']),
   A('hits5', 'craft', 'poster', 'Paste and ladder', 'Have five different posters go well.', (g) => [Object.keys(g.world.life.hits).length, 5]),
-  A('hits12', 'craft', 'megaphone', 'What is on today?', 'Have every kind of poster go well.', (g) => [Object.keys(g.world.life.hits).length, 11], ['flag:poster']),
+  A('hits12', 'craft', 'megaphone', 'What is on today?', 'Have eleven kinds of poster go well.', (g) => [Object.keys(g.world.life.hits).length, 11], ['flag:poster']),
   A('thrill60', 'craft', 'bolt', 'White knuckles', 'Build a coaster with a thrill of 60.', (g) => [g.thrill(), 60]),
   A('thrill85', 'craft', 'skull', 'Sign here, please', 'Build a coaster with a thrill of 85.', (g) => [g.thrill(), 85], ['paint:neon']),
   A('gentle', 'craft', 'feather', 'Smooth as butter', 'Build a coaster with a thrill of 55 or more and a queasiness under 30.', (g) => { const r = g.thrillRide(); return [r?.ok && r.queasy < 30 ? r.thrill : r?.ok ? Math.min(54, r.thrill) : 0, 55]; }),
