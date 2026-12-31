@@ -23,7 +23,7 @@ export class App {
   /** Filled in by main.ts, so that the screens can point at one another without a tangle of imports. */
   screens!: { title: () => Screen; morning: () => Screen; day: () => Screen; evening: () => Screen };
   /** Opens the card of one building. */
-  openStall!: (id: number) => void; openTrack!: () => void; openRide!: () => void;
+  openStall!: (id: number) => void; openTrack!: () => void; openBook!: (tab: string) => void; openRide!: () => void;
   cart: Cart = { spent: 0, got: { lemons: 0, sugar: 0, ice: 0, cups: 0 }, day: 0, town: -1 }; tab: 'mix' | 'stock' | 'stalls' | 'bill' = 'mix'; private newsRef: News[] | null = null; private newsAt = 0;
   constructor(readonly root: HTMLElement, canvas: HTMLCanvasElement, store: Store) {
     this.store = store; this.sound = new Sound(); this.view = new View(canvas); this.life = new Life(this.view); this.rails = new Rails(this.view); this.snap = new Snap(this.view); const s = store.load(); this.game = new Game(s?.world ?? newWorld((Math.random() * 2 ** 31) >>> 0)); if (s) { this.fresh = false; this.evening = s.evening; this.first = s.first; } this.view.who = (id) => this.game.regular(id)?.face ?? null; this.apply(); this.listen(canvas); this.size();
@@ -82,7 +82,7 @@ export class App {
   /** The page is going out of sight. The pier waits. */
   away(): void { if (this.day) this.paused = true; this.keep(); this.store.keep(); this.sound.rest(); this.stopped = true; }
   back(): void { this.stopped = false; this.last = 0; this.sound.wake(); this.base?.refresh?.(); }
-  key(e: KeyboardEvent): void { const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return; if ((e.key === 'Enter' || e.key === ' ') && t.tagName === 'BUTTON' && t.matches(':focus-visible')) return; const top = this.top; if (top?.key?.(e.key)) { e.preventDefault(); return; } if (e.key === 'Escape' && this.panels.length) { this.pop(); e.preventDefault(); return; } const w = this.view.want, k = e.key; if (k === 'ArrowUp' || k === 'w') w.z += 3; else if (k === 'ArrowDown' || k === 's') w.z -= 3; else if (k === 'ArrowLeft' || k === 'a') w.x -= 1.5; else if (k === 'ArrowRight' || k === 'd') w.x += 1.5; else return; this.bound(); e.preventDefault(); }
+  key(e: KeyboardEvent): void { const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return; if ((e.key === 'Enter' || e.key === ' ') && t.tagName === 'BUTTON' && t.matches(':focus-visible')) return; const top = this.top; if (top?.key?.(e.key)) { e.preventDefault(); return; } if (e.key === 'Escape' && this.panels.length) { this.pop(); e.preventDefault(); return; } const w = this.view.want, k = e.key; if (k === 'g' && !this.panels.length && this.base?.id !== 'title') { this.openBook(''); e.preventDefault(); return; } if (k === 'ArrowUp' || k === 'w') w.z += 3; else if (k === 'ArrowDown' || k === 's') w.z -= 3; else if (k === 'ArrowLeft' || k === 'a') w.x -= 1.5; else if (k === 'ArrowRight' || k === 'd') w.x += 1.5; else return; this.bound(); e.preventDefault(); }
 
   // ---- The view ----
 

@@ -30,6 +30,8 @@ export class Store {
   load(): Save | null { let best: Save | null = null; for (const k of SLOTS) { let raw: string | null = null; try { raw = this.box?.getItem(k) ?? null; } catch { /* Storage is closed to us. */ } if (!raw) continue; const s = unpack(raw); if (!s) { this.damaged++; continue; } if (!best || s.n > best.n) best = s; } if (best) this.n = best.n; return best; }
   save(world: World, evening: Evening | null, first: number): boolean { const s: Save = { app: 'pennypier', v: VERSION, n: ++this.n, when: Date.now(), world, evening, first }; try { this.box?.setItem(SLOTS[this.n % SLOTS.length], pack(s)); this.failed = false; return true; } catch { this.failed = true; return false; } }
   keep(): void { try { this.box?.setItem(PREF, JSON.stringify(this.settings)); } catch { /* Nothing to be done. */ } }
+  /** Holds one game that was swapped for another. */
+  drawer(put?: string): string | null { try { if (put !== undefined) this.box?.setItem('pennypier.drawer', put); return this.box?.getItem('pennypier.drawer') ?? null; } catch { return null; } }
   wipe(): void { for (const k of SLOTS) try { this.box?.removeItem(k); } catch { /* Nothing to be done. */ } this.n = 0; }
 }
 /** A save as text that can be carried to another device. */

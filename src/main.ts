@@ -6,6 +6,8 @@ import { hud } from './ui/hud.ts';
 import { dayview } from './ui/dayview.ts';
 import { evening } from './ui/evening.ts';
 import { morning } from './ui/morning.ts';
+import { book, type Tab } from './ui/book.ts';
+import { settings } from './ui/settings.ts';
 import { build, place } from './ui/build.ts';
 import { stall } from './ui/stall.ts';
 import { rideAlong, track } from './ui/track.ts';
@@ -16,8 +18,8 @@ const shelf = ((): Storage | null => { try { const k = 'pennypier.probe'; localS
 async function start(): Promise<void> {
   await Promise.all([document.fonts.load("400 20px 'Pennypier Sign'"), document.fonts.load("700 20px 'Pennypier Sign'")]).catch(() => undefined);
   const app = new App(root, canvas, new Store(shelf)); (window as unknown as { pennypier: App }).pennypier = app;
-  const go = { stall: (id: number) => app.push(stall(app, id, { move: (n: number) => { const b = app.game.find(n); if (b) app.push(place(app, b.def, n, () => undefined, go)); }, track: () => go.track(), mix: () => { app.tab = 'mix'; app.top?.refresh?.(); } })), build: () => app.push(build(app, go)), track: () => app.push(track(app)), book: (_t: string) => undefined, settings: () => undefined, news: () => app.showNews() };
-  app.openStall = go.stall; app.openTrack = go.track; app.openRide = () => app.push(rideAlong(app)); app.screens = { title: () => title(app, go), morning: () => morning(app, go), day: () => dayview(app, go), evening: () => evening(app, go) }; app.hud = hud(app, (t) => go.book(t)); root.append(app.hud.el);
+  const go = { stall: (id: number) => app.push(stall(app, id, { move: (n: number) => { const b = app.game.find(n); if (b) app.push(place(app, b.def, n, () => undefined, go)); }, track: () => go.track(), mix: () => { app.tab = 'mix'; app.top?.refresh?.(); } })), build: () => app.push(build(app, go)), track: () => app.push(track(app)), book: (t: string) => app.push(book(app, t as Tab, go.settings)), settings: () => app.push(settings(app)), news: () => app.showNews() };
+  app.openStall = go.stall; app.openTrack = go.track; app.openBook = go.book; app.openRide = () => app.push(rideAlong(app)); app.screens = { title: () => title(app, go), morning: () => morning(app, go), day: () => dayview(app, go), evening: () => evening(app, go) }; app.hud = hud(app, (t) => go.book(t)); root.append(app.hud.el);
   addEventListener('resize', () => app.size()); addEventListener('orientationchange', () => setTimeout(() => app.size(), 120));
   const hide = (): void => app.away(); document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else app.back(); }); addEventListener('pagehide', hide);
   addEventListener('keydown', (e) => app.key(e)); for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick'] as const) document.addEventListener(t, (e) => { if ((e.target as Element).tagName !== 'INPUT' && (e.target as Element).tagName !== 'TEXTAREA') e.preventDefault(); }, { passive: false });
