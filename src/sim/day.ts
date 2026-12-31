@@ -79,7 +79,7 @@ export class Day {
 
   private add(p: Placed): void {
     const g = this.g, d = DEF[p.def], z = (p.bay + d.bays / 2) * BAY, x = p.side * WALK, hand = p.hand ? g.hands[p.hand] : null, you = g.post === p.id, loves = hand?.loves.includes(p.def) ? 1.12 : 1;
-    const stance = STANCE[g.stance].price, base = d.id === 'stand' || d.id === 'barrow' ? 0 : d.id === 'scope' ? d.price : Math.round((d.price * LEVEL.price[p.level] * stance * g.mods.price * (g.poster === 'family' && isRide(d) ? 0.72 : g.poster === 'penny' ? 0.68 : 1)) / 5) * 5;
+    const stance = STANCE[g.stance].price, base = d.id === 'stand' || d.id === 'barrow' ? 0 : d.id === 'scope' || d.id === 'well' ? d.price : Math.round((d.price * LEVEL.price[p.level] * stance * g.mods.price * (g.poster === 'family' && isRide(d) ? 0.72 : g.poster === 'penny' ? 0.68 : 1)) / 5) * 5;
     const pace = isRide(d) && d.id !== 'wheel' && d.id !== 'coaster' ? PACE[p.pick] : null, tr = d.id === 'coaster' ? g.track : null;
     const l: Live = {
       p, d, z, x, queue: [], busy: 0, pick: d.picks?.find((q) => q.id === p.pick) ?? d.picks?.[0] ?? null, level: p.level, price: tr ? Math.round((base * (0.5 + tr.thrill / 90)) / 5) * 5 : base, you,
@@ -89,7 +89,7 @@ export class Day {
     if (tr && !tr.ok) l.draw = 0;
     this.lives.push(l); this.live.set(p.id, l);
     const paint = (a: Float32Array, r: number, v: number) => { for (let i = Math.max(0, Math.floor((z - r) / 0.5)); i <= Math.min(a.length - 1, Math.ceil((z + r) / 0.5)); i++) a[i] = Math.min(1.6, a[i] + v * (1 - Math.abs(i * 0.5 - z) / (r + 0.5))); };
-    if (d.beauty) paint(this.beauty, d.beauty, 0.6); if (d.noise) paint(this.noise, d.noise * (p.pick === 'wild' ? 1.25 : p.pick === 'gentle' ? 0.7 : 1), 0.9); if (d.id === 'lamp') paint(this.lit, 7.5, 1.5); if (d.id === 'shade' || d.indoor) paint(this.shade, 4, 0.9); if (d.id === 'screen') paint(this.lee, 6, 1.3); if (d.id === 'bin') paint(this.bin, 8, 1.4);
+    if (d.beauty) paint(this.beauty, d.beauty, 0.6); if (d.noise) paint(this.noise, d.noise * (p.pick === 'wild' ? 1.25 : p.pick === 'gentle' ? 0.7 : 1), 0.9); if (d.id === 'lamp') paint(this.lit, 7.5, 1.5); if (d.id === 'shade' || d.indoor) paint(this.shade, 4, 0.9); if (d.id === 'fountain') paint(this.shade, 5, 0.9); if (d.id === 'screen') paint(this.lee, 6, 1.3); if (d.id === 'bin') paint(this.bin, 8, 1.4);
     if (d.landmark && d.shelf !== 'ease') paint(this.lit, 6, 1); if (earns(d)) paint(this.lit, 3, 0.7);
     if (d.smell) this.smell.push({ z, r: d.smell });
   }
@@ -140,7 +140,7 @@ export class Day {
   private arrive(a: { kind: Kind; from: 'beach' | 'sea'; reg: string; want?: string }): void {
     const { r, g } = this, k = KIND[a.kind], id = this.ids++, sea = a.from === 'sea', z = sea ? this.seaZ : -2.5 - r.next() * 0.6, x = sea ? WALK - 0.1 : r.range(-1.2, 1.2);
     const v: Visitor = {
-      id, kind: a.kind, size: a.reg ? 1 : k.size, look: r.int(1 << 30), reg: a.reg, x, z, px: x, pz: z, tx: x, tz: 0, dir: sea ? -1 : 1, state: 'walk', timer: 0, goal: 0, purse: Math.round(k.purse * r.range(0.72, 1.35) * g.mods.purse), spent: 0, mood: 56 + r.range(-6, 6) + g.mods.mood, age: 0, stay: r.range(24, 40) * g.mods.stay, roam: k.roam * r.range(0.6, 1.4), from: a.from,
+      id, kind: a.kind, size: a.reg ? 1 : k.size, look: r.int(1 << 30), reg: a.reg, x, z, px: x, pz: z, tx: x, tz: 0, dir: sea ? -1 : 1, state: 'walk', timer: 0, goal: 0, purse: Math.round(k.purse * r.range(0.72, 1.35) * g.mods.purse), spent: 0, mood: 56 + r.range(-6, 6) + g.mods.mood, age: 0, stay: r.range(24, 40) * g.mods.stay + (this.live.size && this.lives.some((l) => l.d.id === 'clock') ? 4 : 0), roam: k.roam * r.range(0.6, 1.4), from: a.from,
       need: { thirst: r.range(0.35, 0.95), hunger: r.range(0.1, 0.75), fun: r.range(0.6, 1.15), rest: a.kind === 'elder' ? r.range(0.2, 0.6) : r.range(0, 0.3), loo: r.range(0, 0.25), keep: r.range(0.1, 0.85), fish: a.kind === 'angler' ? 1.2 : r.range(0, 0.3) },
       queasy: 0, been: {}, hold: '', holdT: 0, shield: 0, think: 'none', thinkT: 0, home: false, passed: 0, slot: 0, wants: 0, bumped: 0, said: '|', no: {},
     };
@@ -270,6 +270,7 @@ export class Day {
     if (d.id === 'loo') { v.need.loo = 0; v.mood += 4; l.served += v.size; this.report.loo += v.size; return true; }
     if (d.id === 'stand' || d.id === 'barrow') return this.pour(v, l);
     if (d.id === 'scope') { if (v.purse < l.price) return false; this.pay(v, l, l.price, 0); v.need.fun -= 0.25; v.mood += g.mods.whale ? 14 : 5; l.sold++; this.say(v, g.mods.whale ? 'wow' : 'view'); return true; }
+    if (d.id === 'well') { if (v.purse < l.price) return false; this.pay(v, l, l.price * v.size, 0); v.need.fun -= 0.12; v.mood += 5; l.sold += v.size; return true; }
     const c = this.ctx(), fit = d.id === 'oyster' ? 1 : isRide(d) ? clamp(l.pick?.fit(c, v.kind) ?? 1, 0.5, 1.4) : (l.pick?.fit(c, v.kind) ?? 1), need = v.need[d.need], units = d.need === 'keep' || d.need === 'fish' ? 1 : v.size;
     if (d.id === 'oyster' && l.plates < units) { if (!l.out) { l.out = true; this.events.push({ t: 'soldout', b: l.p.id, what: 'oysters' }); } this.lose('sold', l.price * units, l); this.say(v, 'sold'); v.mood -= 3; return false; }
     const fishy = d.id === 'fry' ? 1 + Math.min(0.22, g.fish * 0.03) : 1;
@@ -382,7 +383,8 @@ export function crowdOf(g: Pick2, lamps: number): Crowd {
   const soft = g.mods.hardy ? 0.5 + avg * 0.5 : avg, damp = g.poster === 'cosy' ? 0.45 + soft * 0.6 : soft, name = 0.55 + g.name / 110, grey = g.weather.parts[0] === 'fog' || g.weather.parts[0] === 'cloud' || g.weather.parts[0] === 'rain';
   const wx = (k: Kind): number => (k === 'angler' ? (grey ? 1.7 : 0.9) / Math.max(0.55, soft) ** 0.7 : k === 'elder' ? (g.weather.temp > 90 ? 0.7 : 1) : k === 'kid' || k === 'teen' ? (g.weather.temp > 82 ? 1.2 : 1) : 1);
   let sum = 0; const raw = each((k) => { const pullOf = 0.5 + 1.2 * (at[k] / (draw + 14)), eve = evening ? 1 + 0.22 * KIND[k].when[3] : 1, x = g.mix[k] * wk.by[k] * pullOf * eve * wx(k); sum += x; return x; });
-  const all = g.base * (13 + draw) * wk.all * damp * name * STANCE[g.stance].heads * g.mods.heads * (evening ? 1.14 : 1); let heads = 0; const by = each((k) => { const n = ((all * raw[k]) / sum) * g.brings[k]; heads += n; return n; });
+  // Each new attraction adds a little less than the one before. A long pier earns by serving people well, not by drowning in them.
+  const pulls = draw < 90 ? draw : 90 * (draw / 90) ** 0.72, all = g.base * (13 + pulls) * wk.all * damp * name * STANCE[g.stance].heads * g.mods.heads * (evening ? 1.14 : 1); let heads = 0; const by = each((k) => { const n = ((all * raw[k]) / sum) * g.brings[k]; heads += n; return n; });
   return { heads, by, sky, evening };
 }
 type Pick2 = Pick3<DayIn, 'buildings' | 'day' | 'weather' | 'base' | 'mix' | 'name' | 'stance' | 'brings' | 'mods' | 'track' | 'poster'>;

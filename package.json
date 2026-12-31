@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5211 --strictPort",
     "test": "vitest run",
-    "bots": "vite-node tools/bots/run.ts --"
+    "bots": "vite-node tools/bots/cli.ts --"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

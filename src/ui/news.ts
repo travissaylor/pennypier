@@ -5,7 +5,8 @@ import { HAPPENING } from '../sim/happenings.ts';
 import { KEEPSAKE } from '../sim/keepsakes.ts';
 import { townAt } from '../sim/towns.ts';
 import { WONDERS } from '../render/wonders.ts';
-import { cash, h, icon, plural, type Kid } from './h.ts';
+import { PARCELS } from '../sim/parcels.ts';
+import { cash, h, icon, num, plural, type Kid } from './h.ts';
 import { awning } from './parts.ts';
 import { describe } from './words.ts';
 
@@ -33,6 +34,7 @@ export function newsCards(app: App, cards: Card[], then?: () => void): Screen | 
   else if (n.k === 'award') { const a = AWARD[n.id]; app.sound.play('goal'); s = pop(app, { id: 'news', kicker: 'Achievement', hero: app.snap.pic(a.icon), title: a.name, body: [h('p', null, a.text), list], foot: ok('Good') }); }
   else if (n.k === 'happen') { const H = HAPPENING[n.id], q = g.pier.hap, left = q ? q.start - g.pier.day : 0; app.sound.play('paper'); s = pop(app, { id: 'news', kicker: left > 1 ? `In ${left} days` : 'Tomorrow', hero: app.snap.pic(hapPic(n.id)), title: H.name, body: [h('p', null, H.news), h('p.soft', null, H.tip), h('p.small', null, 'You can get ready for it on the morning sheet.')], foot: ok('Good to know') }); }
   else if (n.k === 'coast') { app.sound.play('fanfare'); app.life.cheer(); const t = townAt(g.world.coast, g.world.seed); s = pop(app, { id: 'news', cls: 'grand', big: true, kicker: 'The pier is finished', hero: app.snap.pic('map'), title: `The road to ${t.name} is open`, body: [h('p', null, t.line), h('p', null, `Everything here stays as you leave it. What you know, your keepsakes and your helpers can come with you. Look under Coast in the book when you are ready.`)], foot: ok('Wonderful') }); }
+  else if (n.k === 'parcel') { app.sound.play('goal'); const q = PARCELS[n.n]; s = pop(app, { id: 'news', kicker: `${num(q.at)} visitors, all told`, hero: app.snap.pic('crate'), title: 'A parcel for you', body: [h('p', null, q.note), list], foot: ok('How kind') }); }
   else if (n.k === 'unlock') { const d = describe(app, n.id); if (!d) return newsCards(app, rest, then); app.sound.play('goal'); s = pop(app, { id: 'news', kicker: d.kicker, hero: d.pic(), title: d.name, body: [h('p', null, d.about), list], foot: ok('Good') }); }
   else return newsCards(app, rest, then);
   s.key = (k) => { if (k === 'Enter' || k === ' ' || k === 'Escape') { go(); return true; } return true; }; void plural; return s;

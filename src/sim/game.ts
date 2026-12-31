@@ -8,6 +8,7 @@ import { KEEPSAKE, KEEPSAKES } from './keepsakes.ts';
 import { each, KIND, KINDS, type PerKind } from './kinds.ts';
 import { bestRecipe, buyFor, cupWorth, EXTRA, GOODS, isHot, JUG, market, packCost, PACKS, type Goods, type Recipe, type Sip } from './lemonade.ts';
 import { bend, plainMods, type Mods } from './mods.ts';
+import { PARCELS } from './parcels.ts';
 import { freshness, POSTER, type Has } from './posters.ts';
 import { localOf, REGULARS, type Chapter, type Regular } from './regulars.ts';
 import { clamp, mix, Rng } from './rng.ts';
@@ -23,10 +24,10 @@ export interface PierState {
 }
 export interface RegState { ch: number; met: number; since: number; prog: number; ready: boolean }
 export interface Life { days: number; cups: number; took: number; guests: number; rides: number; sick: number; catches: number; swept: number; shooed: number; mended: number; bells: number; helloes: number; wins: number; broke: number; slates: number; soldOuts: number; hits: Record<string, number>; perfect: number; undone: number; moved: number; storms: number; rode: number; kindest: number; towns: number; visits: number; extras: string[]; odd: string[] }
-export interface World { v: 1; seed: number; piers: PierState[]; at: number; known: string[]; seen: string[]; keepsakes: Record<string, number>; offer: string[]; regs: Record<string, RegState>; awards: Record<string, number>; crew: string[]; flags: string[]; wonders: string[]; paints: string[]; fresh: string[]; life: Life; phase: 'morning' | 'evening'; run: { t: number; acts: [number, Act][] } | null; coast: number; told: string[] }
+export interface World { v: 1; seed: number; piers: PierState[]; at: number; known: string[]; seen: string[]; keepsakes: Record<string, number>; offer: string[]; regs: Record<string, RegState>; awards: Record<string, number>; crew: string[]; flags: string[]; wonders: string[]; paints: string[]; fresh: string[]; life: Life; phase: 'morning' | 'evening'; run: { t: number; acts: [number, Act][] } | null; coast: number; told: string[]; /** How many parcels have come from the town. */ parcels: number }
 
 /** Something that happened, for the evening card, the ceremony and the log of new things. */
-export type News = { k: 'unlock'; id: string } | { k: 'rung'; goal: Goal } | { k: 'prize'; goal: Goal; stretch: number } | { k: 'story'; reg: string; ch: number; done: boolean } | { k: 'meet'; reg: string } | { k: 'award'; id: string } | { k: 'happen'; id: string; what: 'soon' | 'now' | 'over' } | { k: 'storm'; planks: number } | { k: 'jug'; prize: number; cash: number } | { k: 'coast' } | { k: 'slate' };
+export type News = { k: 'unlock'; id: string } | { k: 'rung'; goal: Goal } | { k: 'prize'; goal: Goal; stretch: number } | { k: 'story'; reg: string; ch: number; done: boolean } | { k: 'meet'; reg: string } | { k: 'award'; id: string } | { k: 'happen'; id: string; what: 'soon' | 'now' | 'over' } | { k: 'storm'; planks: number } | { k: 'jug'; prize: number; cash: number } | { k: 'coast' } | { k: 'slate' } | { k: 'parcel'; n: number };
 export interface Evening { report: Report; wages: number; net: number; nameFrom: number; nameTo: number; news: News[]; lesson: string; before: number; stockLeft: { lemons: number; ice: number; sugar: number; cups: number }; hit: boolean | null; paid: number; helpers: { id: number; wage: number }[]; /** How much of this evening the player has already been shown. */ seen?: number; told?: number }
 
 export const WORKS: Record<string, { name: string; cost: number; about: string; does: string }> = {
@@ -35,12 +36,13 @@ export const WORKS: Record<string, { name: string; cost: number; about: string; 
   barometer: { name: 'Brass barometer', cost: usd(110), about: 'Tap it twice, for luck.', does: 'Forecasts are surer.' },
   press: { name: 'Lemon press', cost: usd(190), about: 'Cast iron. Mind your thumb.', does: 'Every jug takes a fifth fewer lemons.' },
   tram: { name: 'Pier tram', cost: usd(2400), about: 'An open car on a single rail. Hop on, hop off.', does: 'People reach the far end quickly, and get back again.' },
-  illumination: { name: 'Grand Illumination', cost: usd(14000), about: 'One thousand bulbs, strung from the gate to the head.', does: 'The whole pier, lit from end to end. It draws a crowd every evening after.' },
+  illumination: { name: 'Grand Illumination', cost: usd(9500), about: 'One thousand bulbs, strung from the gate to the head.', does: 'The whole pier, lit from end to end. It draws a crowd every evening after.' },
 };
 export const PAINTS: { id: string; name: string; a: number; b: number; c: number }[] = [
   { id: '', name: 'As it came', a: 0, b: 0, c: 0 }, { id: 'coral', name: 'Faded coral', a: 0xe07a5f, b: 0xf6e7c8, c: 0x3f7f77 }, { id: 'sea', name: 'Sea green', a: 0x5fa79a, b: 0xf6e7c8, c: 0xe0a23c }, { id: 'sky', name: 'Washed blue', a: 0x6f9fbd, b: 0xf6e7c8, c: 0xc8553d },
   { id: 'candy', name: 'Candy stripe', a: 0xe58aa0, b: 0xfff3ea, c: 0x6fb7a8 }, { id: 'signal', name: 'Signal red', a: 0xb93a34, b: 0xfaf3e3, c: 0x27405e }, { id: 'navy', name: 'Ferry navy', a: 0x2c4a6e, b: 0xf3e9d2, c: 0xe0a23c }, { id: 'council', name: 'Council green', a: 0x4f6f55, b: 0xe9e2c9, c: 0xb08a3c }, { id: 'docks', name: 'Dock rust', a: 0xa8552f, b: 0xf0dfc0, c: 0x35566b }, { id: 'peach', name: 'Four in the afternoon', a: 0xf0a56e, b: 0xfff0dc, c: 0x7a5a86 },
   { id: 'meadow', name: 'Bee meadow', a: 0x8bab5a, b: 0xfdf2c4, c: 0xd9728a }, { id: 'dusk', name: 'Nine minutes', a: 0x8a6aa8, b: 0xffe3c9, c: 0xe8895b }, { id: 'deep', name: 'Whale song', a: 0x245a70, b: 0xdcefe8, c: 0xe9b44c }, { id: 'mint', name: "Clement's nap", a: 0x9bcdb4, b: 0xfffaf0, c: 0xe58a6a }, { id: 'neon', name: 'Bad idea', a: 0xf0506e, b: 0xfff36b, c: 0x2bb7c4 },
+  { id: 'butter', name: 'Churned butter', a: 0xf0cf7a, b: 0xfffaf0, c: 0x5b7f8c }, { id: 'rhubarb', name: 'Rhubarb and custard', a: 0xd96a78, b: 0xf7e3a1, c: 0x6f8f5c }, { id: 'slate', name: 'Wet slate', a: 0x5a6872, b: 0xe6ebe6, c: 0xd98b4a }, { id: 'plum', name: 'Windfall plum', a: 0x74476b, b: 0xf6dfc6, c: 0xc9a13b }, { id: 'moon', name: 'Three in the morning', a: 0x3a4a78, b: 0xe9ecf4, c: 0xb9c7dd },
 ];
 const START_PAINTS = ['', 'coral', 'sea', 'sky'];
 const zeroStats = (): Stats => ({ cups: 0, cupsDay: 0, takeDay: 0, guestsDay: 0, ridesDay: 0, kinds: each(() => 0), posters: [], hits: [], sold: {}, happyDays: 0, fineRun: 0, played: [], catches: 0, windy: 0, foggy: 0, dearCups: 0, through: 0, took: 0, guests: 0, levels: 0, best: 0 });
@@ -53,7 +55,7 @@ function newPier(town: Town, seed: number, float: number): PierState {
   };
 }
 export function newWorld(seed: number): World {
-  return { v: 1, seed, piers: [newPier(townAt(0, seed), seed, 0)], at: 0, known: ['stand'], seen: [], keepsakes: {}, offer: [], regs: {}, awards: {}, crew: [], flags: [], wonders: [], paints: [...START_PAINTS], fresh: [], phase: 'morning', run: null, coast: 0, told: [], life: { days: 0, cups: 0, took: 0, guests: 0, rides: 0, sick: 0, catches: 0, swept: 0, shooed: 0, mended: 0, bells: 0, helloes: 0, wins: 0, broke: 0, slates: 0, soldOuts: 0, hits: {}, perfect: 0, undone: 0, moved: 0, storms: 0, rode: 0, kindest: 0, towns: 0, visits: 0, extras: [], odd: [] } };
+  return { v: 1, seed, piers: [newPier(townAt(0, seed), seed, 0)], at: 0, known: ['stand'], seen: [], keepsakes: {}, offer: [], regs: {}, awards: {}, crew: [], flags: [], wonders: [], paints: [...START_PAINTS], fresh: [], phase: 'morning', run: null, coast: 0, told: [], parcels: 0, life: { days: 0, cups: 0, took: 0, guests: 0, rides: 0, sick: 0, catches: 0, swept: 0, shooed: 0, mended: 0, bells: 0, helloes: 0, wins: 0, broke: 0, slates: 0, soldOuts: 0, hits: {}, perfect: 0, undone: 0, moved: 0, storms: 0, rode: 0, kindest: 0, towns: 0, visits: 0, extras: [], odd: [] } };
 }
 
 /** The whole game: one world, all its piers, and everything a player can do outside a running day. */
@@ -148,7 +150,7 @@ export class Game {
   /** Where something may stand. Bays are counted from the beach. */
   free(def: string, side: -1 | 1, bay: number, skip = 0): boolean { const d = DEF[def]; if (bay < 0 || bay + d.bays > this.bays) return false; if (this.mods().oneSide && side === -1 && d.bays > 1) return false; for (const b of this.pier.buildings) if (b.id !== skip && b.side === side && b.bay < bay + d.bays && bay < b.bay + DEF[b.def].bays) return false; return true; }
   spots(def: string, skip = 0): { side: -1 | 1; bay: number }[] { const out: { side: -1 | 1; bay: number }[] = []; for (const side of [1, -1] as const) for (let bay = 0; bay < this.bays; bay++) if (this.free(def, side, bay, skip)) out.push({ side, bay }); return out; }
-  why(def: string): string { const d = DEF[def]; if (!this.knows(def)) return 'Not yet'; if (d.max && this.count(def) >= d.max) return d.max === 1 ? 'You have one' : `You have ${d.max}`; if (!this.spots(def).length) return 'No room. Build more pier'; if (this.pier.cash < this.price(def)) return 'Not enough money'; return ''; }
+  why(def: string): string { const d = DEF[def]; if (!this.knows(def)) return 'Not yet'; if (d.max && this.count(def) >= d.max) return d.max === 1 ? 'You have one' : `You have ${d.max}`; if (!this.spots(def).length) return 'No room. Move or sell something'; if (this.pier.cash < this.price(def)) return 'Not enough money'; return ''; }
   build(def: string, side: -1 | 1, bay: number): Placed | null {
     if (this.why(def) || !this.free(def, side, bay)) return null; const p = this.pier, d = DEF[def], cost = this.price(def), b: Placed = { id: p.nextId++, def, side, bay, level: 1, pick: d.picks ? (isRide(d) ? 'lively' : d.picks[0].id) : '', hand: null, paint: 0, day: p.day + (this.world.phase === 'evening' ? 1 : 0), paid: cost };
     if (def === 'sweet') b.next = b.pick; p.cash -= cost; p.buildings.push(b); if (def === 'coaster' && !p.trackName) p.trackName = 'The Unnamed'; this.look(def); this.check(); return b;
@@ -303,6 +305,7 @@ export class Game {
       for (const g of st.rungs) if (!p.rungs.includes(g.id) && this.reached(g)) { p.rungs.push(g.id); p.cash += g.cash ?? 0; this.news.push({ k: 'rung', goal: g }); for (const x of g.gives) this.give(x); again = true; }
       const built = p.halves >= (p.prizes + 1) * 2; if (built && this.reached(st.prize) && st.rungs.filter((g) => p.rungs.includes(g.id)).length >= st.rungs.length - 1) { for (const g of st.rungs) if (!p.rungs.includes(g.id)) { p.rungs.push(g.id); for (const x of g.gives) this.give(x); } p.prizes++; this.news.push({ k: 'prize', goal: st.prize, stretch: p.prizes - 1 }); for (const x of st.prize.gives) this.give(x); this.offerKeepsakes(); if (p.prizes >= this.town.stretches.length && !p.done) { p.done = true; this.world.life.towns++; for (const x of this.town.gift) if (x.startsWith('flag') || x.startsWith('paint')) this.give(x); this.world.coast = Math.max(this.world.coast, p.town + 1); this.news.push({ k: 'coast' }); } again = true; }
     }
+    while (PARCELS[this.world.parcels] && this.world.life.guests >= PARCELS[this.world.parcels].at) { const q = PARCELS[this.world.parcels]; this.news.push({ k: 'parcel', n: this.world.parcels++ }); this.give(q.gives); }
     for (const a of AWARDS) if (!this.world.awards[a.id]) { const [n, of] = a.got(this, R); if (n >= of) { this.world.awards[a.id] = Math.max(1, this.world.life.days); this.news.push({ k: 'award', id: a.id }); for (const g of a.gives ?? []) this.give(g); } }
   }
   private offerKeepsakes(): void { const w = this.world, r = new Rng(mix(w.seed, this.pier.town, this.pier.prizes, 71)), ok = KEEPSAKES.filter((k) => (w.keepsakes[k.id] ?? 0) < k.max && (this.pier.town > 0 || this.pier.prizes > 2 || !['oil', 'cotton', 'purse', 'rope', 'lure', 'spyglass'].includes(k.id))); w.offer.push(r.shuffle(ok).slice(0, 3).map((k) => k.id).join()); }

@@ -46,14 +46,14 @@ const FIRST: Stretch[] = [
     g('a5', '40 guests', 'Bring 40 guests in one day', 'guestsDay', 40, ['shade', 'hand:nell'], usd(12)),
     g('a6', 'Good name 44', 'Earn a good name of 44', 'name', 44, ['flowers', 'upgrades'], usd(15)),
   ], prize: g('a', '$85 in a day', 'Take $85 in one day', 'takeDay', 8500, ['posters', 'poster:family', 'poster:match', 'poster:penny', 'poster:lemon']) },
-  { name: 'Candy Row', cost: usd(170), rungs: [
+  { name: 'Candy Row', cost: usd(140), rungs: [
     g('b1', 'Candy Row', 'Build the first half of Candy Row', 'halves', 3, ['bait'], usd(30)),
     g('b2', '70 guests', 'Bring 70 guests in one day', 'guestsDay', 70, ['sweet', 'kettle'], usd(35)),
     g('b3', '3 posters', 'Try three different posters', 'posters', 3, ['hoopla', 'poster:splash'], usd(40)),
-    g('b4', '$150 in a day', 'Take $150 in one day', 'takeDay', 15000, ['loo', 'hand:tobias'], usd(50)),
+    g('b4', '$130 in a day', 'Take $130 in one day', 'takeDay', 13000, ['loo', 'hand:tobias'], usd(50)),
     g('b5', 'Good name 50', 'Earn a good name of 50', 'name', 50, ['carousel', 'barometer'], usd(80)),
     g('b6', '40 rides', 'Give 40 rides in one day', 'ridesDay', 40, ['fry', 'barrow'], usd(80)),
-  ], prize: g('b', '$340 in a day', 'Take $340 in one day', 'takeDay', 34000, ['lamp']) },
+  ], prize: g('b', '$260 in a day', 'Take $260 in one day', 'takeDay', 26000, ['lamp']) },
   { name: 'The Promenade', cost: usd(950), rungs: [
     g('c1', 'The Promenade', 'Build the first half of the Promenade', 'halves', 5, ['slide'], usd(120)),
     g('c2', '4 lamps', 'Light four lamps and stay open for the evening', 'own:lamp', 4, ['band', 'poster:band'], usd(150)),
@@ -62,19 +62,19 @@ const FIRST: Stretch[] = [
     g('c5', 'Good name 57', 'Earn a good name of 57', 'name', 57, ['souvenir', 'press', 'poster:cosy'], usd(240)),
     g('c6', '200 rides', 'Give 200 rides in one day', 'ridesDay', 200, ['scope'], usd(260)),
   ], prize: g('c', '$950 in a day', 'Take $950 in one day', 'takeDay', 95000, ['wheel']) },
-  { name: 'The Loud End', cost: usd(3400), rungs: [
+  { name: 'The Loud End', cost: usd(2900), rungs: [
     g('d1', 'The Loud End', 'Build the first half of the Loud End', 'halves', 7, ['tubs', 'poster:lantern'], usd(300)),
     g('d2', 'Big wheel', 'Raise the big wheel', 'own:wheel', 1, ['fortune', 'hand:barnaby'], usd(400)),
-    g('d3', '$1,350 in a day', 'Take $1,350 in one day', 'takeDay', 135000, ['ship', 'poster:thrill'], usd(400)),
+    g('d3', '$1,250 in a day', 'Take $1,250 in one day', 'takeDay', 125000, ['ship', 'poster:thrill'], usd(400)),
     g('d4', 'Good name 62', 'Earn a good name of 62', 'name', 62, ['landing', 'poster:boat'], usd(500)),
     g('d5', '90 day-trippers', 'Bring 90 day-trippers in one day', 'kind:tripper', 90, ['arcade', 'tram'], usd(600)),
-    g('d6', '600 rides', 'Give 600 rides in one day', 'ridesDay', 600, ['cave', 'photo', 'hand:saffron'], usd(700)),
-  ], prize: g('d', '$2,300 in a day', 'Take $2,300 in one day', 'takeDay', 230000, ['coaster']) },
-  { name: 'The Pier Head', cost: usd(9000), rungs: [
+    g('d6', '450 rides', 'Give 450 rides in one day', 'ridesDay', 450, ['cave', 'photo', 'hand:saffron'], usd(700)),
+  ], prize: g('d', '$1,800 in a day', 'Take $1,800 in one day', 'takeDay', 180000, ['coaster']) },
+  { name: 'The Pier Head', cost: usd(6500), rungs: [
     g('e1', 'The Pier Head', 'Build the first half of the Pier Head', 'halves', 9, ['planes', 'coaster-ready'], usd(900)),
     g('e2', 'Open a coaster', 'Open your first coaster', 'thrill', 20, ['hop', 'oyster', 'hand:cornelius'], usd(1000)),
     g('e3', 'Thrill of 55', 'Reach a thrill of 55 on your coaster', 'thrill', 55, ['loop', 'splash-piece'], usd(1200)),
-    g('e4', '$3,600 in a day', 'Take $3,600 in one day', 'takeDay', 360000, ['tower', 'boats'], usd(1500)),
+    g('e4', '$2,600 in a day', 'Take $2,600 in one day', 'takeDay', 260000, ['tower', 'boats'], usd(1500)),
     g('e5', 'Good name 70', 'Earn a good name of 70', 'name', 70, ['hand:wilhelmina'], usd(1500)),
     g('e6', 'Thrill of 72', 'Reach a thrill of 72 on your coaster', 'thrill', 72, ['screw', 'illumination'], usd(2000)),
   ], prize: g('e', 'Grand Illumination', 'Light all one thousand bulbs', 'work:illumination', 1, ['coast']) },
