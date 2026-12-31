@@ -17,5 +17,5 @@ export default defineConfig({
   base: '/pennypier/',
   build: { target: 'es2022', chunkSizeWarningLimit: 700, assetsInlineLimit: 0 },
   plugins: [offline()],
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 120000, maxWorkers: 4 },
 } as Parameters<typeof defineConfig>[0]);

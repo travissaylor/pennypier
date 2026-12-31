@@ -160,7 +160,7 @@ export class Day {
     if (d.price && v.purse < l.price * (isRide(d) ? 1 : 0.9)) return 0;
     let w = d.like[v.kind] * v.need[d.need]; if (w <= 0.02) return 0;
     const been = v.been[l.p.id] ?? 0; if (isRide(d) || d.need === 'fun' || d.need === 'keep' || d.id === 'band') w *= been === 0 ? 1 : 0.22 / been;
-    if (l.pick && d.id !== 'oyster' && !isRide(d)) w *= clamp(l.pick.fit(c, v.kind), 0.2, 1.9); else if (l.pick && isRide(d)) w *= clamp(l.pick.fit(c, v.kind), 0.3, 1.5);
+    if (l.pick && d.id !== 'oyster' && !isRide(d)) w *= clamp(l.pick.fit(c, v.kind) ** 1.45, 0.12, 2.1); else if (l.pick && isRide(d)) w *= clamp(l.pick.fit(c, v.kind) ** 1.3, 0.25, 1.6);
     if (isRide(d)) {
       if (this.shut(l)) return 0; const k = KIND[v.kind], off = (l.thrill - k.thrill) / 30; w *= 0.25 + 0.95 * Math.exp(-off * off); if (v.queasy + l.queasy * 0.6 > k.stomach) w *= 0.12; if (!d.indoor && this.wet) w *= 0.4; if (d.indoor && this.wet) w *= 1.7;
     } else if (this.wet && !d.indoor && d.id !== 'brolly' && !(d.id === 'stand' && isHot(this.recipe, this.sip))) w *= 0.62;
