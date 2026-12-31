@@ -132,7 +132,7 @@ function made(at: number, seed: number): Omit<Town, 'at'> {
   return { name: `${FIRSTS[(seedOf(seed, 5) + at * 7) % FIRSTS.length]} ${r.pick(LASTS)}`, pier: 'The pier', line: r.pick(LINES), base: 1, cash: cash(340), mix: mixOf, climate, twists: tw, stretches: st, gift: [`paint:${at}`], look: { sand: r.pick([0xe9d6a8, 0xd9c7a4, 0xf0dcc0, 0xc8b79a, 0x8d7f78]), sea: r.pick([0x5bb8ae, 0x4aa6b8, 0x67b59a, 0x59a0b5]), deep: r.pick([0x1d6079, 0x17506f, 0x265a6b, 0x1b4668]), back: r.pick(BACKS), trim: r.pick([0xb6423c, 0x3f7f77, 0xe0a23c, 0x2f6fa3, 0x8a4f7d]), seed: r.int(9999) }, top: 8 + r.int(5), rocks: Array.from({ length: 1 + r.int(4) }, () => [2 + r.int(6), r.int(9) - 5] as [number, number]).filter(([x, z]) => x > 2 || z > 3) };
 }
 export function townAt(at: number, seed: number): Town {
-  if (at === 0) return { at, name: 'Pennywick Sands', pier: 'Pennypier', line: 'Four streets, one beach and the stump of a pier.', base: 1, cash: usd(18), mix: flat(1.1, 1, 0.9, 0.95, 1.1, 0.9, 0.85), climate: MILD, twists: [], stretches: FIRST, gift: [], look: { sand: 0xe9d3a0, sea: 0x5cbcb0, deep: 0x1d6a86, back: 'row', trim: 0xb6423c, seed: 7 }, top: 12, rocks: [] };
+  if (at === 0) return { at, name: 'Pennywick Sands', pier: 'Pennypier', line: 'Four streets, one beach and the stump of a pier.', base: 1, cash: usd(18), mix: flat(1.1, 1, 0.9, 0.95, 1.1, 0.9, 0.85), climate: MILD, twists: [], stretches: FIRST, gift: [], look: { sand: 0xe8d6b2, sea: 0x5cbcb0, deep: 0x1d6a86, back: 'row', trim: 0xb6423c, seed: 7 }, top: 12, rocks: [] };
   return { at, ...(at <= HAND.length ? HAND[at - 1] : made(at, seed)) };
 }
 export const DESIGNED = HAND.length + 1;

@@ -69,14 +69,22 @@ export class Bot {
     const half = g.halfCost(), can = !g.halfWhy().startsWith('First') && Math.floor(p.halves / 2) < g.town.stretches.length && !(p.town === 0 && p.halves === 1 && !g.knows('planks')); if (can && half <= cash) return g.extend();
     // Saving up for the next planks matters more than small things, once they are close.
     const saving = can && half < g.usual() * 5 && this.style !== 'careless' ? half : 0; const left = cash - saving * 0.75;
-    const wants = need.filter((t) => t.startsWith('own:')).map((t) => t.slice(4)); for (const id of wants) if (!g.why(id) && g.price(id) <= cash) return this.put(id);
+    const wants = need.filter((t) => t.startsWith('own:')).map((t) => t.slice(4)); for (const id of wants) if (g.knows(id) && g.price(id) <= cash) { if (g.spots(id).length ? this.put(id) : this.style !== 'careless' && this.room(id) && this.put(id)) return true; } if (need.some((t) => t === 'sheltered') && this.shelter(cash)) return true;
     if (need.some((t) => t.startsWith('work:'))) for (const w of ['illumination']) if (g.knows(w) && g.workCost(w) <= cash) return g.work(w); for (const w of ['icebox', 'kettle', 'barometer', 'press', 'tram']) if (g.knows(w) && !p.works.includes(w) && g.workCost(w) <= left * 0.8 && WORKS[w]) return g.work(w);
     if (p.works.includes('illumination') === false && g.knows('illumination') && g.workCost('illumination') < g.usual() * 9 && this.style !== 'careless') { if (g.workCost('illumination') <= cash) return g.work('illumination'); return false; }
     if (g.count('coaster') && this.style !== 'careless' ? this.track(left) : g.count('coaster') && !p.track ? this.track(cash) : false) return true;
     const easy = this.comfort(left); if (easy) return true;
+    const fresh = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && g.knows(d.id) && !g.count(d.id) && !g.spots(d.id).length && g.price(d.id) <= left).sort((a, b) => b.cost - a.cost)[0]; if (fresh && this.style !== 'careless' && this.room(fresh.id) && this.put(fresh.id)) return true;
     const list = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && !g.why(d.id) && g.price(d.id) <= left).filter((d) => d.id !== 'screen'); if (list.length) { const d = this.style === 'careless' ? this.r.pick(list) : list.sort((a, b) => (g.count(a.id) - g.count(b.id)) || this.value(b) - this.value(a))[0]; if (!(g.count(d.id) && this.style !== 'careless' && p.halves * 8 - this.used() < 10)) return this.put(d.id); }
     const ups = p.buildings.filter((b) => g.canUp(b) && g.upCost(b) <= left * (this.style === 'expert' ? 0.9 : 0.6)).sort((a, b) => (p.last?.by[b.id]?.took ?? 0) / g.upCost(b) - (p.last?.by[a.id]?.took ?? 0) / g.upCost(a)); if (ups.length && (this.style !== 'careless' || this.r.chance(0.3))) return g.upgrade(ups[0].id); return false;
   }
+  /** Clears a place for something wanted by selling whatever there matters least. */
+  private room(id: string): boolean {
+    const g = this.g, p = g.pier, n = DEF[id].bays; let best: number[] | null = null, low = 1e9; const n1 = (d: string) => g.count(d);
+    for (const side of [1, -1] as const) for (let bay = 0; bay + n <= g.bays; bay++) { const hit = p.buildings.filter((b) => b.side === side && b.bay < bay + n && bay < b.bay + DEF[b.def].bays); if (hit.some((b) => b.def === 'stand' || b.def === 'coaster' || (n1(b.def) === 1 && DEF[b.def].shelf !== 'ease' && DEF[b.def].cost > DEF[id].cost * 0.25))) continue; const v = hit.reduce((a, b) => a + g.worthOf(b) * (n1(b.def) === 1 ? 3 : 1), 0) + this.r.next(); if (v < low) { low = v; best = hit.map((b) => b.id); } }
+    if (!best) return false; for (const x of best) g.sell(x); return true;
+  }
+  private shelter(cash: number): boolean { const g = this.g; for (const b of g.pier.buildings) if (DEF[b.def].tall && !g.pier.buildings.some((q) => q.def === 'screen' && Math.abs(g.mid(q) - g.mid(b)) <= 5) && !g.why('screen') && g.price('screen') <= cash) { const s = g.spots('screen').map((x) => [Math.abs((x.bay + 0.5) * BAY - g.mid(b)), x] as const).sort((x, y) => x[0] - y[0])[0]; if (s && s[0] <= 5) return !!g.build('screen', s[1].side, s[1].bay); } return false; }
   private used(): number { let n = 0; for (const b of this.g.pier.buildings) n += DEF[b.def].bays; return n; }
   private value(d: Def): number { return (d.draw + d.price / 40) / (d.cost / 10000 + 1); }
   private comfort(cash: number): boolean {
