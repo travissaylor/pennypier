@@ -120,13 +120,13 @@ const DEFS: Def[] = [
       { id: 'strong', name: 'Strongman', hint: 'Teenagers find it very funny.', fit: (c, k) => (c.dark ? 0.75 : 1) * by({ teen: 1.6, tripper: 1.1, family: 0.95, couple: 0.65 })(c, k) },
       { id: 'moon', name: 'Paper moon', hint: 'Made for couples and evenings. It looks odd at noon.', fit: (c, k) => (c.dark ? 1.65 : 0.62) * by({ couple: 1.45, elder: 1.3, tripper: 1.05 })(c, k) },
     ] },
-  { id: 'kite', name: 'Kite maker', shelf: 'fun', bays: 2, cost: usd(520), max: 1, about: 'The one stall that prays for wind.', need: 'fun', like: like(1.15, 1.5, 0.8, 0.85, 0.55, 0.4, 1.1), draw: 8, price: 230, cog: 0.32, wage: usd(11), serve: 1.7, calm: true,
+  { id: 'kite', name: 'Kite maker', shelf: 'fun', bays: 2, cost: usd(290), max: 1, about: 'The one stall that prays for wind.', need: 'fun', like: like(1.15, 1.5, 0.8, 0.85, 0.55, 0.4, 1.1), draw: 8, price: 230, cog: 0.32, wage: usd(11), serve: 1.7, calm: true,
     ask: 'Which kites are flying?', picks: [
       { id: 'dart', name: 'Darts', hint: 'They fly in the smallest breeze.', fit: (c) => [0.5, 1.4, 1, 0.3][c.wind] },
       { id: 'box', name: 'Box kites', hint: 'They need a real wind.', fit: (c) => [0.15, 0.7, 1.75, 1.3][c.wind] },
       { id: 'streamer', name: 'Paper streamers', hint: 'For a still day, and small hands.', fit: (c, k) => [1.05, 0.8, 0.35, 0.1][c.wind] * by({ kid: 1.4, family: 1.2 })(c, k) },
     ] },
-  { id: 'lantern', name: 'Lantern maker', shelf: 'fun', bays: 2, cost: usd(780), max: 1, about: 'Paper lights to set afloat. Worth staying after dark for.', need: 'keep', like: like(1.1, 1, 0.8, 1.75, 1, 0.3, 1.45), draw: 8, price: 260, cog: 0.26, wage: usd(13), serve: 1.7, calm: true, beauty: 7,
+  { id: 'lantern', name: 'Lantern maker', shelf: 'fun', bays: 2, cost: usd(390), max: 1, about: 'Paper lights to set afloat. Worth staying after dark for.', need: 'keep', like: like(1.1, 1, 0.8, 1.75, 1, 0.3, 1.45), draw: 8, price: 260, cog: 0.26, wage: usd(13), serve: 1.7, calm: true, beauty: 7,
     ask: 'What are we folding?', picks: [
       { id: 'boats', name: 'Boats', hint: 'They float on calm water after dark.', fit: (c) => (c.dark ? [1.9, 1.35, 0.6, 0.2][c.wind] : 0.45) },
       { id: 'hand', name: 'Hand lanterns', hint: 'To carry home through the fog.', fit: (c) => (c.sky === 'fog' ? 1.7 : c.dark ? 1.05 : 0.4) },

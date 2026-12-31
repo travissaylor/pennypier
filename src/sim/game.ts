@@ -20,7 +20,7 @@ export interface Hap { id: string; start: number; prep: string; told: boolean }
 export interface PierState {
   town: number; seed: number; day: number; cash: number; slate: number; name: number; halves: number; prizes: number; buildings: Placed[]; nextId: number; post: number;
   lemons: number[]; sugar: number; ice: number; cups: number; recipe: Recipe; price: number; stance: Stance; poster: string; posterLog: string[]; order: { on: boolean; cups: number; follow: boolean };
-  broken: number[]; works: string[]; track: string; draft: string; trackName: string; trackPaint: number; rungs: string[]; hap: Hap | null; hapNext: number; hapLog: string[]; stats: Stats; takings: number[]; fish: number; last: Report | null; done: boolean;
+  broken: number[]; works: string[]; track: string; draft: string; trackName: string; trackPaint: number; rungs: string[]; hap: Hap | null; hapNext: number; hapLog: string[]; stats: Stats; takings: number[]; fish: number; last: Report | null; done: boolean; /** The day this stretch began. */ since: number;
 }
 export interface RegState { ch: number; met: number; since: number; prog: number; ready: boolean }
 export interface Life { days: number; cups: number; took: number; guests: number; rides: number; sick: number; catches: number; swept: number; shooed: number; mended: number; bells: number; helloes: number; wins: number; broke: number; slates: number; soldOuts: number; hits: Record<string, number>; perfect: number; undone: number; moved: number; storms: number; rode: number; kindest: number; towns: number; visits: number; extras: string[]; odd: string[] }
@@ -46,6 +46,8 @@ export const PAINTS: { id: string; name: string; a: number; b: number; c: number
   { id: 'meadow', name: 'Bee meadow', a: 0x8bab5a, b: 0xfdf2c4, c: 0xd9728a }, { id: 'dusk', name: 'Nine minutes', a: 0x8a6aa8, b: 0xffe3c9, c: 0xe8895b }, { id: 'deep', name: 'Whale song', a: 0x245a70, b: 0xdcefe8, c: 0xe9b44c }, { id: 'mint', name: "Clement's nap", a: 0x9bcdb4, b: 0xfffaf0, c: 0xe58a6a }, { id: 'neon', name: 'Bad idea', a: 0xf0506e, b: 0xfff36b, c: 0x2bb7c4 },
   { id: 'butter', name: 'Churned butter', a: 0xf0cf7a, b: 0xfffaf0, c: 0x5b7f8c }, { id: 'rhubarb', name: 'Rhubarb and custard', a: 0xd96a78, b: 0xf7e3a1, c: 0x6f8f5c }, { id: 'slate', name: 'Wet slate', a: 0x5a6872, b: 0xe6ebe6, c: 0xd98b4a }, { id: 'plum', name: 'Windfall plum', a: 0x74476b, b: 0xf6dfc6, c: 0xc9a13b }, { id: 'moon', name: 'Three in the morning', a: 0x3a4a78, b: 0xe9ecf4, c: 0xb9c7dd },
 ];
+/** The builders know you after the first pier, and charge less. */
+const AGAIN = 0.75;
 const START_PAINTS = ['', 'coral', 'sea', 'sky'];
 const zeroStats = (): Stats => ({ cups: 0, cupsDay: 0, takeDay: 0, guestsDay: 0, ridesDay: 0, kinds: each(() => 0), posters: [], hits: [], sold: {}, happyDays: 0, fineRun: 0, played: [], catches: 0, windy: 0, foggy: 0, dearCups: 0, through: 0, took: 0, guests: 0, levels: 0, best: 0 });
 
@@ -53,7 +55,7 @@ function newPier(town: Town, seed: number, float: number): PierState {
   const first = town.at === 0;
   return {
     town: town.at, seed: mix(seed, town.at, 1), day: 1, cash: town.cash + float, slate: 0, name: first ? 30 : 38, halves: first ? 1 : 2, prizes: 0, post: 1, nextId: 2, buildings: [{ id: 1, def: 'stand', side: 1, bay: town.twists.some((t) => t.id === 'ferry') ? 5 : 1, level: 1, pick: '', hand: null, paint: 0, day: -9, paid: 0 }],
-    lemons: first ? [0] : [20], sugar: first ? 0 : 20, ice: 0, cups: first ? 0 : 40, recipe: { lemon: 4, sugar: 4, ice: 2, extra: '' }, price: 45, stance: 'fair', poster: 'plain', posterLog: [], order: { on: false, cups: 40, follow: false }, broken: [], works: [], track: '', draft: '', trackName: 'The Unnamed', trackPaint: 0, rungs: [], hap: null, hapNext: first ? 8 : 4 + (seed % 3), hapLog: [], stats: zeroStats(), takings: [], fish: 0, last: null, done: false,
+    lemons: first ? [0] : [20], sugar: first ? 0 : 20, ice: 0, cups: first ? 0 : 40, recipe: { lemon: 4, sugar: 4, ice: 2, extra: '' }, price: 45, stance: 'fair', poster: 'plain', posterLog: [], order: { on: false, cups: 40, follow: false }, broken: [], works: [], track: '', draft: '', trackName: 'The Unnamed', trackPaint: 0, rungs: [], hap: null, hapNext: first ? 8 : 4 + (seed % 3), hapLog: [], stats: zeroStats(), takings: [], fish: 0, last: null, done: false, since: 0,
   };
 }
 export function newWorld(seed: number): World {
@@ -66,6 +68,8 @@ export class Game {
   constructor(readonly world: World) { this.town = townAt(world.piers[world.at].town, world.seed); }
   get pier(): PierState { return this.world.piers[this.world.at]; }
   get bays(): number { return this.pier.halves * HALF; }
+  /** How many goals open the way to the last one. One may always be left out, and two when a stretch has taken a month. */
+  get enough(): number { const p = this.pier; return this.town.stretches[this.stretch].rungs.length - (p.day - p.since > 30 ? 2 : 1); }
   get stretch(): number { return Math.min(this.town.stretches.length - 1, this.pier.prizes); }
   knows(id: string): boolean { return this.world.known.includes(id); }
 
@@ -73,7 +77,7 @@ export class Game {
 
   mods(day = this.pier.day): Mods {
     const m = plainMods(), p = this.pier; for (const [id, n] of Object.entries(this.world.keepsakes)) bend(m, KEEPSAKE[id].mods, n);
-    for (const t of this.town.twists) { if (t.mods) bend(m, t.mods); if (t.week) m.heads *= t.week[(day - 1) % 7]; }
+    if (p.town) m.build *= AGAIN; for (const t of this.town.twists) { if (t.mods) bend(m, t.mods); if (t.week) m.heads *= t.week[(day - 1) % 7]; }
     const h = this.happening(day); if (h) { if (h.h.mods) bend(m, h.h.mods); if (h.prep.mods) bend(m, h.prep.mods); }
     if (p.works.includes('icebox')) m.iceKeep += 0.67; if (p.works.includes('barometer')) m.sharp += 1; if (p.works.includes('illumination')) { m.heads *= 1.12; m.mood += 3; } m.iceKeep = Math.min(1, m.iceKeep);
     m.goods *= 1; return m;
@@ -305,7 +309,7 @@ export class Game {
   check(R?: Report): void {
     const p = this.pier; for (let again = true; again; ) { again = false; const st = this.town.stretches[p.prizes]; if (!st) break;
       for (const g of st.rungs) if (!p.rungs.includes(g.id) && this.reached(g)) { p.rungs.push(g.id); p.cash += g.cash ?? 0; this.news.push({ k: 'rung', goal: g }); for (const x of g.gives) this.give(x); again = true; }
-      const built = p.halves >= (p.prizes + 1) * 2; if (built && this.reached(st.prize) && st.rungs.filter((g) => p.rungs.includes(g.id)).length >= st.rungs.length - 1) { for (const g of st.rungs) if (!p.rungs.includes(g.id)) { p.rungs.push(g.id); for (const x of g.gives) this.give(x); } p.prizes++; this.news.push({ k: 'prize', goal: st.prize, stretch: p.prizes - 1 }); for (const x of st.prize.gives) this.give(x); this.offerKeepsakes(); if (p.prizes >= this.town.stretches.length && !p.done) { p.done = true; this.world.life.towns++; for (const x of this.town.gift) if (x.startsWith('flag') || x.startsWith('paint')) this.give(x); this.world.coast = Math.max(this.world.coast, p.town + 1); this.news.push({ k: 'coast' }); } again = true; }
+      const built = p.halves >= (p.prizes + 1) * 2; if (built && this.reached(st.prize) && st.rungs.filter((g) => p.rungs.includes(g.id)).length >= this.enough) { for (const g of st.rungs) if (!p.rungs.includes(g.id)) { p.rungs.push(g.id); for (const x of g.gives) this.give(x); } p.prizes++; p.since = p.day; this.news.push({ k: 'prize', goal: st.prize, stretch: p.prizes - 1 }); for (const x of st.prize.gives) this.give(x); this.offerKeepsakes(); if (p.prizes >= this.town.stretches.length && !p.done) { p.done = true; this.world.life.towns++; for (const x of this.town.gift) if (x.startsWith('flag') || x.startsWith('paint')) this.give(x); this.world.coast = Math.max(this.world.coast, p.town + 1); this.news.push({ k: 'coast' }); } again = true; }
     }
     const w = this.world, next = PARCELS[w.parcels]; if (next && (w.life.guests >= next.at || (R && w.quiet >= QUIET && !this.news.some(isNew)))) { this.news.push({ k: 'parcel', n: w.parcels++ }); this.give(next.gives); } if (this.news.some(isNew)) w.quiet = 0;
     for (const a of AWARDS) if (!this.world.awards[a.id]) { const [n, of] = a.got(this, R); if (n >= of) { this.world.awards[a.id] = Math.max(1, this.world.life.days); this.news.push({ k: 'award', id: a.id }); for (const g of a.gives ?? []) this.give(g); } }

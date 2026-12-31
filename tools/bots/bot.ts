@@ -7,7 +7,7 @@ import { cupWorth, crowdTaste, isHot, type Recipe } from '../../src/sim/lemonade
 import { POSTERS } from '../../src/sim/posters.ts';
 import { KINDS, KIND } from '../../src/sim/kinds.ts';
 import { clamp, Rng } from '../../src/sim/rng.ts';
-import type { Stance } from '../../src/sim/day.ts';
+import type { Placed, Stance } from '../../src/sim/day.ts';
 
 export type Style = 'careless' | 'sensible' | 'expert' | 'repeat';
 export interface Plan { recipe: Recipe; price: number; stance: Stance; poster: string; cups: number; picks: Record<number, string> }
@@ -74,22 +74,24 @@ export class Bot {
     if (p.works.includes('illumination') === false && g.knows('illumination') && g.workCost('illumination') < g.usual() * 9 && this.style !== 'careless') { if (g.workCost('illumination') <= cash) return g.work('illumination'); return false; }
     if (g.count('coaster') && this.style !== 'careless' ? this.track(left) : g.count('coaster') && !p.track ? this.track(cash) : false) return true;
     const easy = this.comfort(left); if (easy) return true;
-    const fresh = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && g.knows(d.id) && !g.count(d.id) && !g.spots(d.id).length && g.price(d.id) <= left).sort((a, b) => b.cost - a.cost)[0]; if (fresh && this.style !== 'careless' && this.room(fresh.id) && this.put(fresh.id)) return true;
-    const list = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && !g.why(d.id) && g.price(d.id) <= left).filter((d) => d.id !== 'screen'); if (list.length) { const d = this.style === 'careless' ? this.r.pick(list) : list.sort((a, b) => (g.count(a.id) - g.count(b.id)) || this.value(b) - this.value(a))[0]; if (!(g.count(d.id) && this.style !== 'careless' && p.halves * 8 - this.used() < 10)) return this.put(d.id); }
+    const fresh = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && !(d.id === 'band' && p.halves < 4) && g.knows(d.id) && !g.count(d.id) && !g.spots(d.id).length && g.price(d.id) <= left).sort((a, b) => b.cost - a.cost)[0]; if (fresh && this.style !== 'careless' && this.room(fresh.id) && this.put(fresh.id)) return true;
+    const list = CATALOG.filter((d) => d.cost > 0 && d.shelf !== 'ease' && !g.why(d.id) && g.price(d.id) <= left).filter((d) => d.id !== 'screen' && !(d.id === 'band' && p.halves < 4 && this.style !== 'careless')); if (list.length) { const d = this.style === 'careless' ? this.r.pick(list) : list.sort((a, b) => (g.count(a.id) - g.count(b.id)) || this.value(b) - this.value(a))[0]; if (!(g.count(d.id) && this.style !== 'careless' && p.halves * 8 - this.used() < 10)) return this.put(d.id); }
     const ups = p.buildings.filter((b) => g.canUp(b) && g.upCost(b) <= left * (this.style === 'expert' ? 0.9 : 0.6)).sort((a, b) => (p.last?.by[b.id]?.took ?? 0) / g.upCost(b) - (p.last?.by[a.id]?.took ?? 0) / g.upCost(a)); if (ups.length && (this.style !== 'careless' || this.r.chance(0.3))) return g.upgrade(ups[0].id); return false;
   }
   /** Clears a place for something wanted by selling whatever there matters least. */
   private room(id: string, must = false): boolean {
     const g = this.g, p = g.pier, n = DEF[id].bays; let best: number[] | null = null, low = 1e9; const keep = new Set(this.ease().filter(([d, k]) => g.count(d) <= Math.floor(k)).map((x) => x[0])); const n1 = (d: string) => g.count(d), wants = new Set(g.rungs().filter((x) => x.test.startsWith('own:')).map((x) => x.test.slice(4)));
-    for (const side of [1, -1] as const) for (let bay = 0; bay + n <= g.bays; bay++) { const hit = p.buildings.filter((b) => b.side === side && b.bay < bay + n && bay < b.bay + DEF[b.def].bays); if (hit.some((b) => b.def === 'stand' || b.def === 'coaster' || wants.has(b.def) || (!must && (keep.has(b.def) || (n1(b.def) === 1 && DEF[b.def].shelf !== 'ease' && DEF[b.def].cost > DEF[id].cost * 0.25))))) continue; const v = hit.reduce((a, b) => a + g.worthOf(b) * (n1(b.def) === 1 ? 3 : 1) + (keep.has(b.def) ? g.usual() * 0.3 : 0), 0) + this.r.next(); if (v < low) { low = v; best = hit.map((b) => b.id); } }
+    for (const side of [1, -1] as const) for (let bay = 0; bay + n <= g.bays; bay++) { const hit = p.buildings.filter((b) => b.side === side && b.bay < bay + n && bay < b.bay + DEF[b.def].bays); if (hit.some((b) => b.def === 'stand' || b.def === 'coaster' || wants.has(b.def) || (!must && (keep.has(b.def) || (n1(b.def) === 1 && DEF[b.def].shelf !== 'ease' && DEF[b.def].cost > DEF[id].cost * 0.25 && !this.idle(b)))))) continue; const v = hit.reduce((a, b) => a + g.worthOf(b) * (n1(b.def) === 1 ? 3 : 1) + (keep.has(b.def) ? g.usual() * 0.3 : 0), 0) + this.r.next(); if (v < low) { low = v; best = hit.map((b) => b.id); } }
     if (!best) return false; for (const x of best) g.sell(x); return true;
   }
+  /** Something that has stood long enough to be judged and does not pay for its place. */
+  private idle(b: Placed): boolean { const g = this.g, p = g.pier; return this.style !== 'careless' && p.halves < 4 && p.town > 0 && p.day - b.day > 5 && (p.last?.by[b.id]?.took ?? 0) - g.wageOf(b) < g.usual() * 0.05; }
   private shelter(cash: number): boolean { const g = this.g; for (const b of g.pier.buildings) if (DEF[b.def].tall && !g.pier.buildings.some((q) => q.def === 'screen' && Math.abs(g.mid(q) - g.mid(b)) <= 5) && !g.why('screen') && g.price('screen') <= cash) { const s = g.spots('screen').map((x) => [Math.abs((x.bay + 0.5) * BAY - g.mid(b)), x] as const).sort((x, y) => x[0] - y[0])[0]; if (s && s[0] <= 5) return !!g.build('screen', s[1].side, s[1].bay); } return false; }
   private used(): number { let n = 0; for (const b of this.g.pier.buildings) n += DEF[b.def].bays; return n; }
   private value(d: Def): number { return (d.draw + d.price / 40) / (d.cost / 10000 + 1); }
   /** How many of each comfort a pier of this size ought to have. */
   private ease(): [string, number][] {
-    const g = this.g, p = g.pier, n = p.halves, heads = p.stats.guestsDay; return [['bench', n * 0.55], ['bin', Math.max(heads > 30 ? 1 : 0, n * 0.5)], ['loo', heads > 60 ? Math.ceil(n / 5) : 0], ['shade', n * 0.35], ['flowers', n * 0.4], ['lamp', n * 0.9], ['screen', g.town.twists.some((t) => t.id === 'gusty') ? n * 0.6 : n * 0.15], ['scope', n > 5 ? 1 : 0], ['pinwheels', n * 0.3], ['well', 1], ['clock', 1], ['fountain', 1], ['mermaid', 1], ['anchor', 1], ['faceboard', 1]];
+    const g = this.g, p = g.pier, n = p.halves, heads = p.stats.guestsDay; return [['bench', n * 0.55], ['bin', Math.max(heads > 30 ? 1 : 0, n * 0.5)], ['loo', heads > 60 ? Math.ceil(n / 5) : 0], ['shade', n * 0.35], ['flowers', n * 0.4], ['lamp', n * 0.9], ['screen', g.town.twists.some((t) => t.id === 'gusty') ? n * 0.6 : n * 0.15], ['scope', n > 5 ? 1 : 0], ['pinwheels', n * 0.3], ...(n > 4 || heads < 40 && g.pier.town === 0 ? ['faceboard', 'well', 'clock', 'fountain', 'mermaid', 'anchor'] : []).map((id): [string, number] => [id, 1])];
   }
   private comfort(cash: number): boolean {
     const g = this.g; if (this.style === 'careless' && this.r.chance(0.7)) return false; const want = this.ease();
