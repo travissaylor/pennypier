@@ -52,6 +52,7 @@ const PARTS: Record<string, () => Kit> = {
   spilt: () => { const k = new Kit(); k.ink(C.honey, M.cloth).at(0.05, 0.05, 0, (q) => q.lathe(0, 0, 0, [[0.001, 0], [0.06, 0.17]], 7), 0.4, 1.4); k.ink(0xffffff, M.slot2).lathe(-0.02, 0.0, 0.02, [[0.17, 0.004], [0.12, 0.03], [0.001, 0.045]], 9); return k; },
 };
 export type PartId = keyof typeof PARTS;
+export { PARTS as PARTS_FOR_PICTURES };
 const F = 20;
 class Swarm {
   data: Float32Array; count = 0; mesh: Mesh; ghost: Mesh | null = null; private geos: InstancedBufferGeometry[] = []; private at: InstancedBufferAttribute[] = [];
