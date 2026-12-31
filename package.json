@@ -1,0 +1,27 @@
+{
+  "name": "pennypier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An original seaside business game for the browser, made for phones first.",
+  "scripts": {
+    "dev": "vite --port 5210 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5211 --strictPort",
+    "test": "vitest run",
+    "bots": "vite-node tools/bots/run.ts --"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  }
+}
