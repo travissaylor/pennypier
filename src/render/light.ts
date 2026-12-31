@@ -7,9 +7,9 @@ import { U } from './shade.ts';
 interface Key { h: number; way: number; up: number; sun: number; s: number; sky: number; a: number; ground: number; g: number; haze: number; top: number; low: number }
 const KEYS: Key[] = [
   { h: 5, way: 100, up: 6, sun: 0xffb27a, s: 1.4, sky: 0x9aa6d0, a: 0.6, ground: 0x8a7a80, g: 0.35, haze: 0xe8c4b4, top: 0x6f93c4, low: 0xffc9a0 },
-  { h: 9.5, way: 58, up: 36, sun: 0xffecd0, s: 2.0, sky: 0xa6cfe4, a: 0.66, ground: 0xcfc0a4, g: 0.38, haze: 0xc6e2e6, top: 0x4f9fcf, low: 0xd9eee9 },
-  { h: 13, way: 18, up: 56, sun: 0xfff6e8, s: 2.1, sky: 0xaed6ea, a: 0.7, ground: 0xd0c6b0, g: 0.38, haze: 0xc9e6ea, top: 0x3f95cc, low: 0xd6eef0 },
-  { h: 16, way: -36, up: 42, sun: 0xffedd0, s: 2.1, sky: 0xaccfe2, a: 0.67, ground: 0xd2c0a0, g: 0.4, haze: 0xd3e4e0, top: 0x4b97c8, low: 0xe9ecd9 },
+  { h: 9.5, way: 58, up: 36, sun: 0xffecd0, s: 1.72, sky: 0xa6cfe4, a: 0.62, ground: 0xcfc0a4, g: 0.38, haze: 0xc6e2e6, top: 0x4f9fcf, low: 0xd9eee9 },
+  { h: 13, way: 18, up: 56, sun: 0xfff6e8, s: 1.62, sky: 0xaed6ea, a: 0.62, ground: 0xd0c6b0, g: 0.38, haze: 0xc9e6ea, top: 0x3f95cc, low: 0xd6eef0 },
+  { h: 16, way: -36, up: 42, sun: 0xffedd0, s: 1.78, sky: 0xaccfe2, a: 0.62, ground: 0xd2c0a0, g: 0.4, haze: 0xd3e4e0, top: 0x4b97c8, low: 0xe9ecd9 },
   { h: 18, way: -68, up: 22, sun: 0xffc27c, s: 2.2, sky: 0xb7b8cc, a: 0.62, ground: 0xd8a878, g: 0.42, haze: 0xf0d0a8, top: 0x5f8fbe, low: 0xffdca6 },
   { h: 19.2, way: -104, up: 11, sun: 0xff9458, s: 1.95, sky: 0xa58fb6, a: 0.58, ground: 0xb07d78, g: 0.36, haze: 0xf0a884, top: 0x5a6fae, low: 0xffb27c },
   { h: 19.9, way: -118, up: 7, sun: 0xe8786a, s: 0.95, sky: 0x7a76ac, a: 0.56, ground: 0x6d5a78, g: 0.3, haze: 0x9d7f9e, top: 0x3d4c8e, low: 0xe58f86 },

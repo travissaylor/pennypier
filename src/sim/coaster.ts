@@ -115,5 +115,5 @@ export function wayHome(track: string, plot: Plot = PLOT, limit = 14): string | 
 }
 /** A few good first shapes, offered as drawings to start from. */
 export const DRAWINGS: { id: string; name: string; hint: string; track: string }[] = [
-  { id: 'minnow', name: 'The Minnow', hint: 'Small, cheap and kind to stomachs.', track: '' }, { id: 'heron', name: 'The Heron', hint: 'One tall climb and a long glide home.', track: '' }, { id: 'pike', name: 'The Pike', hint: 'For teenagers.', track: '' },
+  { id: 'minnow', name: 'The Minnow', hint: 'Small, cheap and kind to stomachs.', track: 'ruurusdndsr' }, { id: 'heron', name: 'The Heron', hint: 'One tall climb and a long glide home.', track: 'ruUUUruuDsrdsDdns' }, { id: 'pike', name: 'The Pike', hint: 'For teenagers.', track: 'rUUUUUdnnoowrdcunhsrcnmDdrsr' },
 ];

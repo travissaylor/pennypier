@@ -21,7 +21,7 @@ export function play(style: Style, seed: number, opt: { days?: number; towns?: n
 }
 export const gaps = (r: Run, until = 300): { max: number; at: number } => { let last = 0, max = 0, at = 0; for (const m of r.fresh) { if (m.min > until) break; if (m.min - last > max) { max = m.min - last; at = last; } last = m.min; } return { max, at }; };
 
-if (process.argv[1]?.replace(/\\/g, '/').includes('vite-node') || process.argv.some((a) => a.includes('bots/run'))) {
+if (process.argv.some((a) => a.replaceAll('\\', '/').includes('bots/run'))) {
   const args = process.argv.slice(2).filter((a) => !a.includes('run.ts') && a !== '--'), style = (args[0] ?? 'sensible') as Style, seeds = +(args[1] ?? 2), towns = +(args[2] ?? 1), days = +(args[3] ?? 260);
   for (let s = 1; s <= seeds; s++) {
     const t = Date.now(), r = play(style, s, { towns, days }), g = r.game, gp = gaps(r);

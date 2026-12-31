@@ -29,6 +29,8 @@ export interface Visitor {
   id: number; kind: Kind; size: number; look: number; reg: string; x: number; z: number; px: number; pz: number; tx: number; tz: number; dir: number;
   state: State; timer: number; goal: number; purse: number; spent: number; mood: number; age: number; stay: number; roam: number;
   need: Record<Need, number>; queasy: number; been: Record<number, number>; hold: string; holdT: number; shield: number; think: Thought; thinkT: number; home: boolean; from: 'beach' | 'sea'; passed: number; slot: number; wants: number; bumped: number;
+  /** What they have already said today, and the offers they turned down: at what age, and what was offered. */
+  said: string; no: Record<number, [number, string, number]>;
 }
 export type Ev =
   | { t: 'sale'; b: number; v: number; cents: number; x: number; z: number } | { t: 'think'; v: number; what: Thought } | { t: 'arrive'; v: number } | { t: 'leave'; v: number; mood: number } | { t: 'sick'; x: number; z: number }
@@ -112,7 +114,7 @@ export class Day {
     for (const q of g.guests) this.due.push({ t: Math.floor(((clamp(q.at, OPEN + 0.2, this.close - 2) - OPEN) / (this.close - OPEN)) * this.len), kind: q.kind, from: 'beach', reg: q.reg, want: q.want });
     this.due.sort((a, b) => a.t - b.t || (a.kind < b.kind ? -1 : 1));
     // The first customer of a quiet day should not be long in coming.
-    if (this.due.length && this.due[0].t > 18) this.due[0].t = 12; if (this.due.length > 2 && this.due[1].t > 60) this.due[1].t = 40;
+    if (this.due.length && this.due[0].t > 18) this.due[0].t = 12; if (this.due.length > 2 && this.due[1].t > 60) this.due[1].t = 40; if (g.day === 1) this.due.slice(0, 3).forEach((q, i) => { q.t = Math.min(q.t, [8, 34, 70][i]); q.want ??= 'stand'; });
     this.due.sort((a, b) => a.t - b.t); return heads;
   }
 
@@ -140,18 +142,21 @@ export class Day {
     const v: Visitor = {
       id, kind: a.kind, size: a.reg ? 1 : k.size, look: r.int(1 << 30), reg: a.reg, x, z, px: x, pz: z, tx: x, tz: 0, dir: sea ? -1 : 1, state: 'walk', timer: 0, goal: 0, purse: Math.round(k.purse * r.range(0.72, 1.35) * g.mods.purse), spent: 0, mood: 56 + r.range(-6, 6) + g.mods.mood, age: 0, stay: r.range(24, 40) * g.mods.stay, roam: k.roam * r.range(0.6, 1.4), from: a.from,
       need: { thirst: r.range(0.35, 0.95), hunger: r.range(0.1, 0.75), fun: r.range(0.6, 1.15), rest: a.kind === 'elder' ? r.range(0.2, 0.6) : r.range(0, 0.3), loo: r.range(0, 0.25), keep: r.range(0.1, 0.85), fish: a.kind === 'angler' ? 1.2 : r.range(0, 0.3) },
-      queasy: 0, been: {}, hold: '', holdT: 0, shield: 0, think: 'none', thinkT: 0, home: false, passed: 0, slot: 0, wants: 0, bumped: 0,
+      queasy: 0, been: {}, hold: '', holdT: 0, shield: 0, think: 'none', thinkT: 0, home: false, passed: 0, slot: 0, wants: 0, bumped: 0, said: '|', no: {},
     };
     if (a.want) { const l = this.lives.find((q) => q.d.id === a.want); if (l) v.wants = l.p.id; } if (a.reg) { v.purse += 900; v.stay += 14; v.mood += 4; this.report.reg[a.reg] = []; }
     this.visitors.push(v); this.byId.set(id, v); this.report.heads += v.size; this.report.parties++; this.report.kinds[a.kind] += v.size; this.events.push({ t: 'arrive', v: id }); this.plan(v);
   }
   private leave(v: Visitor): void { this.byId.delete(v.id); this.report.moods.push(Math.round(clamp(v.mood, 0, 100))); this.events.push({ t: 'leave', v: v.id, mood: v.mood }); }
-  private say(v: Visitor, what: Thought): void { v.think = what; v.thinkT = 6; const n = this.report.tally.n; n[what] = (n[what] ?? 0) + 1; this.events.push({ t: 'think', v: v.id, what }); }
+  private say(v: Visitor, what: Thought): void { v.think = what; v.thinkT = 6; if (!v.said.includes(`|${what}|`)) { v.said += `${what}|`; const n = this.report.tally.n; n[what] = (n[what] ?? 0) + 1; } this.events.push({ t: 'think', v: v.id, what }); }
   private lose(what: string, cents: number, l?: Live): void { const n = this.report.tally.lost; n[what] = (n[what] ?? 0) + cents; if (l) l.lost += cents; }
 
+  /** Someone who has turned an offer down does not come back for the same one, unless it gets better or some time has passed. */
+  private refuse(v: Visitor, l: Live): void { const tap = l.d.id === 'stand' || l.d.id === 'barrow'; v.no[tap ? 0 : l.p.id] = [v.age, tap ? '' : l.p.pick, tap ? this.price : l.price]; }
+  private refused(v: Visitor, l: Live): boolean { const tap = l.d.id === 'stand' || l.d.id === 'barrow', q = v.no[tap ? 0 : l.p.id]; return !!q && v.age - q[0] < 16 && (tap ? this.price >= q[2] : l.p.pick === q[1]); }
   /** How much this party wants what a building has, before walking there is counted. */
   private keen(v: Visitor, l: Live): number {
-    const d = l.d, c = this.ctx(); if (l.swap > 0 || l.down > 6 || l.out) return 0; if (d.shelf === 'ease' && d.need === 'keep') return 0; if (d.id === 'landing') return 0;
+    const d = l.d, c = this.ctx(); if (l.swap > 0 || l.down > 6 || l.out) return 0; if (d.shelf === 'ease' && d.need === 'keep') return 0; if (d.id === 'landing' || this.refused(v, l)) return 0;
     if (d.price && v.purse < l.price * (isRide(d) ? 1 : 0.9)) return 0;
     let w = d.like[v.kind] * v.need[d.need]; if (w <= 0.02) return 0;
     const been = v.been[l.p.id] ?? 0; if (isRide(d) || d.need === 'fun' || d.need === 'keep' || d.id === 'band') w *= been === 0 ? 1 : 0.22 / been;
@@ -269,7 +274,7 @@ export class Day {
     if (d.id === 'oyster' && l.plates < units) { if (!l.out) { l.out = true; this.events.push({ t: 'soldout', b: l.p.id, what: 'oysters' }); } this.lose('sold', l.price * units, l); this.say(v, 'sold'); v.mood -= 3; return false; }
     const fishy = d.id === 'fry' ? 1 + Math.min(0.22, g.fish * 0.03) : 1;
     const worth = d.price * LEVEL.price[l.level] * 1.32 * fit * (0.62 + 0.5 * need) * k.free * (0.84 + g.name / 310) * (0.8 + v.mood / 300) * r.range(0.78, 1.28) * l.worth * fishy * (d.id === 'oyster' ? 1.08 : 1);
-    if (worth < l.price) { const sour = worth * 1.25 < l.price && fit < 0.9; this.say(v, sour ? 'odd' : 'dear'); v.mood -= sour ? 1.5 : 3; if (!sour) this.report.dearNo++; this.lose(sour ? `odd:${l.p.id}` : 'dear', l.price * units, l); return false; }
+    if (worth < l.price) { const sour = worth * 1.25 < l.price && fit < 0.9; this.say(v, sour ? 'odd' : 'dear'); v.mood -= sour ? 1.5 : 3; if (!sour) this.report.dearNo++; this.lose(sour ? `odd:${l.p.id}` : 'dear', l.price * units, l); this.refuse(v, l); return false; }
     const cents = l.price * units; if (v.purse < cents) { v.purse = Math.min(v.purse, l.price - 1); return false; }
     const share = l.pick?.cog ?? d.cog; let cost = Math.round(d.price * LEVEL.price[l.level] * share * units * g.mods.cog); if (d.id === 'fry' && g.fish > 0) cost = Math.round(cost * (1 - Math.min(0.35, g.fish * 0.05))); if (d.id === 'oyster') { l.plates -= units; cost = 0; }
     this.pay(v, l, cents, cost); l.sold += units; l.served += v.size; const gain = clamp((worth / l.price - 1) * 13, 0.5, 9) + l.moodUp; v.mood = clamp(v.mood + gain, 0, 100);
@@ -291,7 +296,7 @@ export class Day {
     const { g, recipe: R } = this, sip = this.sip, hot = isHot(R, sip), r = this.r, k = KIND[v.kind];
     const worth = cupWorth(sip, hot) * LEVEL.price[l.d.id === 'barrow' ? this.standLevel() : l.level] * (0.6 + 0.55 * v.need.thirst) * k.free * (0.84 + g.name / 310) * (0.8 + v.mood / 300) * r.range(0.8, 1.26) * l.worth * g.mods.lemon * (g.poster === 'lemon' ? 1.12 : 1), t = taste(R, v.kind, sip);
     // The price is on the board, so they judge it before the first sip.
-    if (worth * Math.max(0.75, Math.min(1.25, t.q + 0.1)) < this.price * (g.poster === 'penny' ? 0.8 : 1)) { this.say(v, 'dear'); v.mood -= 2.5; this.report.dearNo++; this.lose('dear', this.price * v.size, l); return false; }
+    if (worth * Math.max(0.75, Math.min(1.25, t.q + 0.1)) < this.price * (g.poster === 'penny' ? 0.8 : 1)) { const looks = t.flaw && t.q < 0.8 && worth * 1.1 >= this.price; this.say(v, looks ? (t.flaw as Thought) : 'dear'); v.mood -= 2.5; if (!looks) this.report.dearNo++; this.lose(looks ? t.flaw : 'dear', this.price * v.size, l); this.refuse(v, l); return false; }
     let cups = 0; for (let i = 0; i < v.size; i++) { if (v.purse < this.price * (cups + 1)) break; if (!this.draw(l)) break; cups++; }
     if (!cups) { this.say(v, 'sold'); v.mood -= 5; this.lose('sold', this.price * v.size, l); return false; }
     const cost = EXTRA[R.extra].cost * cups, price = Math.round(this.price * (g.poster === 'penny' ? 0.8 : 1)); this.pay(v, l, price * cups, cost); l.sold += cups; this.report.cups += cups; this.report.cupTook += price * cups; this.report.cupQ += t.q * cups; if (hot) this.report.hot += cups; if (price >= 150) this.report.dearCups += cups; l.served += cups;
@@ -322,7 +327,7 @@ export class Day {
   private board(v: Visitor, l: Live): boolean {
     const d = l.d, k = KIND[v.kind], off = (l.thrill - k.thrill) / 34, match = 0.55 + 0.75 * Math.exp(-off * off), fit = clamp(l.pick?.fit(this.ctx(), v.kind) ?? 1, 0.5, 1.5);
     const worth = (d.id === 'coaster' ? d.price * (0.5 + l.thrill / 90) : d.price) * LEVEL.price[l.level] * 1.3 * match * (0.7 + 0.3 * fit) * (0.62 + 0.5 * v.need.fun) * k.free * (0.84 + this.g.name / 310) * (0.8 + v.mood / 300) * this.r.range(0.8, 1.28) * l.worth, cents = l.price * v.size;
-    if (worth < l.price || v.purse < cents) { if (v.purse >= cents) { this.say(v, 'dear'); this.report.dearNo++; this.lose('dear', cents, l); v.mood -= 2.5; } return false; }
+    if (worth < l.price || v.purse < cents) { if (v.purse >= cents) { this.say(v, 'dear'); this.report.dearNo++; this.lose('dear', cents, l); v.mood -= 2.5; this.refuse(v, l); } return false; }
     this.pay(v, l, cents, Math.round(d.price * d.cog * v.size)); l.sold += v.size; l.served += v.size; this.report.rides += v.size; v.wants = 0; return true;
   }
   private offRide(v: Visitor, l: Live): void {

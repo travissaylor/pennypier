@@ -27,7 +27,7 @@ export interface World { v: 1; seed: number; piers: PierState[]; at: number; kno
 
 /** Something that happened, for the evening card, the ceremony and the log of new things. */
 export type News = { k: 'unlock'; id: string } | { k: 'rung'; goal: Goal } | { k: 'prize'; goal: Goal; stretch: number } | { k: 'story'; reg: string; ch: number; done: boolean } | { k: 'meet'; reg: string } | { k: 'award'; id: string } | { k: 'happen'; id: string; what: 'soon' | 'now' | 'over' } | { k: 'storm'; planks: number } | { k: 'jug'; prize: number; cash: number } | { k: 'coast' } | { k: 'slate' };
-export interface Evening { report: Report; wages: number; net: number; nameFrom: number; nameTo: number; news: News[]; lesson: string; before: number; stockLeft: { lemons: number; ice: number; sugar: number; cups: number }; hit: boolean | null; paid: number; helpers: { id: number; wage: number }[] }
+export interface Evening { report: Report; wages: number; net: number; nameFrom: number; nameTo: number; news: News[]; lesson: string; before: number; stockLeft: { lemons: number; ice: number; sugar: number; cups: number }; hit: boolean | null; paid: number; helpers: { id: number; wage: number }[]; /** How much of this evening the player has already been shown. */ seen?: number; told?: number }
 
 export const WORKS: Record<string, { name: string; cost: number; about: string; does: string }> = {
   icebox: { name: 'Icebox', cost: usd(18), about: 'Zinc, sawdust and a good lid.', does: 'Two thirds of your ice lasts the night.' },
@@ -49,7 +49,7 @@ function newPier(town: Town, seed: number, float: number): PierState {
   const first = town.at === 0;
   return {
     town: town.at, seed: mix(seed, town.at, 1), day: 1, cash: town.cash + float, slate: 0, name: first ? 30 : 38, halves: first ? 1 : 2, prizes: 0, post: 1, nextId: 2, buildings: [{ id: 1, def: 'stand', side: 1, bay: town.twists.some((t) => t.id === 'ferry') ? 5 : 1, level: 1, pick: '', hand: null, paint: 0, day: -9, paid: 0 }],
-    lemons: first ? [0] : [20], sugar: first ? 0 : 20, ice: 0, cups: first ? 0 : 40, recipe: { lemon: 4, sugar: 4, ice: 2, extra: '' }, price: 50, stance: 'fair', poster: 'plain', posterLog: [], order: { on: false, cups: 40, follow: false }, broken: [], works: [], track: '', draft: '', trackName: 'The Unnamed', trackPaint: 0, rungs: [], hap: null, hapNext: first ? 8 : 4 + (seed % 3), hapLog: [], stats: zeroStats(), takings: [], fish: 0, last: null, done: false,
+    lemons: first ? [0] : [20], sugar: first ? 0 : 20, ice: 0, cups: first ? 0 : 40, recipe: { lemon: 4, sugar: 4, ice: 2, extra: '' }, price: 45, stance: 'fair', poster: 'plain', posterLog: [], order: { on: false, cups: 40, follow: false }, broken: [], works: [], track: '', draft: '', trackName: 'The Unnamed', trackPaint: 0, rungs: [], hap: null, hapNext: first ? 8 : 4 + (seed % 3), hapLog: [], stats: zeroStats(), takings: [], fish: 0, last: null, done: false,
   };
 }
 export function newWorld(seed: number): World {
@@ -105,6 +105,8 @@ export class Game {
   crowd(f: Weather = this.forecast(), poster = this.pier.poster): { heads: number; by: PerKind } { const i = this.dayIn(f, poster); return crowdOf(i, lampsOf(i.buildings)); }
   sip(w: Weather, dark = false): Sip { return { temp: w.temp - (dark ? 5 : 0), wind: w.wind, fog: w.parts[1] === 'fog', dark, kettle: this.pier.works.includes('kettle') }; }
   get extras(): string[] { return this.world.known.filter((k) => k.startsWith('extra:')).map((k) => k.slice(6)); }
+  /** What an ordinary visitor in this crowd would pay for a decent cup. */
+  fairCup(f: Weather = this.forecast()): number { const c = this.crowd(f), s = this.sip(f), lv = this.pier.buildings.find((b) => b.def === 'stand')?.level ?? 1; let free = 0; for (const k of KINDS) free += (c.by[k] / Math.max(1, c.heads)) * KIND[k].free; return cupWorth(s, isHot(this.pier.recipe, s)) * LEVEL.price[lv] * free * (0.84 + this.pier.name / 310) * this.mods().lemon * this.mods().worth * (this.pier.poster === 'lemon' ? 1.12 : this.pier.poster === 'penny' ? 1.25 : 1); }
   /** A guess at the cups a day like this would sell at an ordinary price. */
   guessCups(f: Weather = this.forecast(), poster = this.pier.poster): number { const c = this.crowd(f, poster), s = this.sip(f), hot = isHot(this.pier.recipe, s), taps = 1 + 0.55 * this.count('barrow'), far = 1 / (1 + this.bays / 60); return Math.max(8, Math.round(c.heads * 0.62 * clamp(cupWorth(s, hot) / 64, 0.5, 1.5) * (poster === 'lemon' ? 1.35 : 1) * Math.min(1.35, taps * (0.55 + 0.45 * far)))); }
 
@@ -307,9 +309,9 @@ export class Game {
   choose(id: string): boolean { const w = this.world, o = w.offer[0]?.split(','); if (!o?.includes(id)) return false; w.offer.shift(); w.keepsakes[id] = (w.keepsakes[id] ?? 0) + 1; this.check(); return true; }
   /** The three goals that are always in view: soon, this stretch, and the big one. */
   goals(): { now: { text: string; short: string; part: number }; next: { text: string; short: string; part: number }; dream: { text: string; short: string; part: number; cost: number } } {
-    const p = this.pier, st = this.town.stretches[p.prizes], line = (g: Goal) => ({ text: g.text, short: g.short, part: this.part(g) }), away = { text: 'Open a new pier along the coast', short: 'A new town', part: 1 };
+    const p = this.pier, st = this.town.stretches[p.prizes], line = (g: Goal) => ({ text: g.text, short: g.short, part: g.test === 'halves' && !this.reached(g) ? clamp(p.cash / Math.max(1, this.halfCost()), 0, 1) : this.part(g) }), away = { text: 'Open a new pier along the coast', short: 'A new town', part: 1 };
     if (!st) return { now: this.wish() ?? { text: 'Follow the coast road to the next town', short: 'Next town', part: 1 }, next: away, dream: { text: `See what waits in ${townAt(this.world.coast, this.world.seed).name}`, short: townAt(this.world.coast, this.world.seed).name, part: 1, cost: 0 } };
-    const open = st.rungs.filter((g) => !p.rungs.includes(g.id)), half = p.halves < (p.prizes + 1) * 2 && !open.some((g) => g.test === 'halves') ? { text: `Build the rest of ${st.name}`, short: 'More pier', part: clamp(p.cash / Math.max(1, this.halfCost()), 0, 1) } : null;
+    const all = st.rungs.filter((g) => !p.rungs.includes(g.id)), open = all.length > 1 && !this.knows('planks') ? all.filter((g) => g.test !== 'halves') : all, half = p.halves < (p.prizes + 1) * 2 && !open.some((g) => g.test === 'halves') ? { text: `Build the rest of ${st.name}`, short: 'More pier', part: clamp(p.cash / Math.max(1, this.halfCost()), 0, 1) } : null;
     const now = open.length ? line(open.reduce((a, b) => (this.part(b) > this.part(a) + 0.001 && open.indexOf(b) < open.indexOf(a) + 3 ? b : a))) : half ?? this.wish() ?? line(st.prize);
     return { now, next: line(st.prize), dream: this.dream() };
   }
