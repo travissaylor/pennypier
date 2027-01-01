@@ -137,6 +137,7 @@ def build(weight, rx, ry, out, slab, slab_h, soft):
     # ---- marks ----
     d = rx * 1.1 + 6
     g['period'] = [dot(d, d)]
+    g['middot'] = [dot(d, XH * .55)]
     g['comma'] = [dot(d, d), pen([(d + d * .5, d * .8), (d + d * .3, -40), (d - 24, -112)], .72)]
     g['colon'] = [dot(d, d), dot(d, H - d)]
     g['semicolon'] = [dot(d, H - d), dot(d, d), pen([(d + d * .5, d * .8), (d + d * .3, -40), (d - 24, -112)], .72)]
@@ -178,7 +179,7 @@ def build(weight, rx, ry, out, slab, slab_h, soft):
 
     names = {ch: ch for ch in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'}
     names |= dict(zip('0123456789', 'zero one two three four five six seven eight nine'.split()))
-    names |= {'.': 'period', ',': 'comma', ':': 'colon', ';': 'semicolon', '!': 'exclam', '?': 'question', "'": 'quoteright', '\u2019': 'quoteright', '\u2018': 'quoteleft', '"': 'quotedblright', '\u201c': 'quotedblleft', '\u201d': 'quotedblright', '-': 'hyphen', '\u2013': 'endash', '\u2014': 'emdash', '_': 'underscore', '+': 'plus', '\u2212': 'minus', '=': 'equal', '/': 'slash', '%': 'percent', '&': 'ampersand', '(': 'parenleft', ')': 'parenright', '$': 'dollar', '\u00a2': 'cent', '\u00b0': 'degree', '\u2026': 'ellipsis', '\u2022': 'bullet', '\u00d7': 'multiply', '\u2192': 'arrowright', '\u2190': 'arrowleft', '\u2191': 'arrowup', '\u2193': 'arrowdown', '\u2713': 'check', '\u2605': 'star', '\u2665': 'heart', '\u00e9': 'eacute'}
+    names |= {'.': 'period', '\u00b7': 'middot', ',': 'comma', ':': 'colon', ';': 'semicolon', '!': 'exclam', '?': 'question', "'": 'quoteright', '\u2019': 'quoteright', '\u2018': 'quoteleft', '"': 'quotedblright', '\u201c': 'quotedblleft', '\u201d': 'quotedblright', '-': 'hyphen', '\u2013': 'endash', '\u2014': 'emdash', '_': 'underscore', '+': 'plus', '\u2212': 'minus', '=': 'equal', '/': 'slash', '%': 'percent', '&': 'ampersand', '(': 'parenleft', ')': 'parenright', '$': 'dollar', '\u00a2': 'cent', '\u00b0': 'degree', '\u2026': 'ellipsis', '\u2022': 'bullet', '\u00d7': 'multiply', '\u2192': 'arrowright', '\u2190': 'arrowleft', '\u2191': 'arrowup', '\u2193': 'arrowdown', '\u2713': 'check', '\u2605': 'star', '\u2665': 'heart', '\u00e9': 'eacute'}
     side = 30 if weight > 500 else 38
     glyphs, metrics = {}, {}
     for n, w in (('.notdef', 260), ('space', 220 if weight > 500 else 236)):

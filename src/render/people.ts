@@ -53,31 +53,31 @@ const PARTS: Record<string, () => Kit> = {
 };
 export type PartId = keyof typeof PARTS;
 export { PARTS as PARTS_FOR_PICTURES };
-const F = 20;
+const F = 20, CUTS = [[1, 0], [0.6, 0.05], [0.6, 0.085], [0.42, 0.1]] as const;
 class Swarm {
   data: Float32Array; count = 0; mesh: Mesh; ghost: Mesh | null = null; private geos: InstancedBufferGeometry[] = []; private at: InstancedBufferAttribute[] = [];
   constructor(id: string, public cap: number, mat: ShaderMaterial, flat: ShaderMaterial | null) {
     this.data = new Float32Array(cap * F); this.at = Array.from({ length: 5 }, () => { const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(DynamicDrawUsage); return a; });
-    // Three cuts of the same figure: for close up, for the usual distance, and for its shadow.
-    for (const fine of [1, 0.6, 0.42]) { Kit.fine = fine; const k = PARTS[id](); Kit.fine = 1; if (fine > 0.5) k.bake(false, 0.4, 0.6); const g = k.geometry(), q = new InstancedBufferGeometry(); q.index = g.index; for (const [n, a] of Object.entries(g.attributes)) q.setAttribute(n, a); ['iPos', 'iMove', 'iA', 'iB', 'iC'].forEach((n, i) => q.setAttribute(n, this.at[i])); q.instanceCount = 0; this.geos.push(q); }
-    this.mesh = new Mesh(this.geos[1], mat); this.mesh.frustumCulled = false; if (flat) { this.ghost = new Mesh(this.geos[2], flat); this.ghost.frustumCulled = false; this.ghost.renderOrder = 5; }
+    // Four cuts of the same figure: for close up, for the usual distance, for the whole pier at once, and for its shadow.
+    for (const [fine, size] of CUTS) { Kit.fine = fine; const k = PARTS[id](); Kit.fine = 1; if (fine > 0.5) k.bake(false, 0.4, 0.6); if (size) k.coarse(size); const g = k.geometry(), q = new InstancedBufferGeometry(); q.index = g.index; for (const [n, a] of Object.entries(g.attributes)) q.setAttribute(n, a); ['iPos', 'iMove', 'iA', 'iB', 'iC'].forEach((n, i) => q.setAttribute(n, this.at[i])); q.instanceCount = 0; this.geos.push(q); }
+    this.mesh = new Mesh(this.geos[1], mat); this.mesh.frustumCulled = false; if (flat) { this.ghost = new Mesh(this.geos[3], flat); this.ghost.frustumCulled = false; this.ghost.renderOrder = 5; }
   }
-  flush(near: boolean): void { const n = Math.min(this.count, this.cap); for (const g of this.geos) g.instanceCount = n; this.mesh.geometry = this.geos[near ? 0 : 1]; const on = n > 0; this.mesh.visible = on; if (this.ghost) this.ghost.visible = on; if (!on) return; for (let i = 0; i < 5; i++) { const a = this.at[i], A = a.array as Float32Array; for (let j = 0; j < n; j++) { const s = j * F + i * 4; A[j * 4] = this.data[s]; A[j * 4 + 1] = this.data[s + 1]; A[j * 4 + 2] = this.data[s + 2]; A[j * 4 + 3] = this.data[s + 3]; } a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
+  flush(cut: 0 | 1 | 2): void { const n = Math.min(this.count, this.cap); for (const g of this.geos) g.instanceCount = n; this.mesh.geometry = this.geos[cut]; const on = n > 0; this.mesh.visible = on; if (this.ghost) this.ghost.visible = on; if (!on) return; for (let i = 0; i < 5; i++) { const a = this.at[i], A = a.array as Float32Array; for (let j = 0; j < n; j++) { const s = j * F + i * 4; A[j * 4] = this.data[s]; A[j * 4 + 1] = this.data[s + 1]; A[j * 4 + 2] = this.data[s + 2]; A[j * 4 + 3] = this.data[s + 3]; } a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
 }
 export interface Look { body: 'man' | 'woman' | 'child'; top: number; low: number; hair: number; skin: number; pattern: number; hat: string; extra: string; size: number; hatC?: number }
 /** Draws every small figure on the pier in a handful of calls. */
 export class Crowd {
-  private swarms = new Map<string, Swarm>(); private mat = lit({ crowd: true, two: true }); private flat = lit({ crowd: true, flat: true }); shadows = true; near = false;
+  private swarms = new Map<string, Swarm>(); private mat = lit({ crowd: true, two: true }); private flat = lit({ crowd: true, flat: true }); shadows = true; /** Which cut of each figure to draw: 0 is the finest. */ cut: 0 | 1 | 2 = 1; /** Says whether a spot can be seen at all. */ sees: ((x: number, y: number, z: number) => boolean) | null = null;
   constructor(private scene: Scene) {}
   begin(): void { for (const s of this.swarms.values()) s.count = 0; }
   put(id: string, x: number, y: number, z: number, ry: number, ph: number, am: number, lean: number, size: number, a: number, b: number, c: number, skin: number, pattern = 0, flap = 0): void {
-    let s = this.swarms.get(id); if (!s) { if (!PARTS[id]) return; s = new Swarm(id, id === 'man' || id === 'woman' || id === 'child' ? 420 : 260, this.mat, id === 'lantern' || id === 'glasses' || id === 'scrap' || id === 'spilt' ? null : this.flat); this.swarms.set(id, s); this.scene.add(s.mesh); if (s.ghost) this.scene.add(s.ghost); } if (s.count >= s.cap) return;
+    let s = this.swarms.get(id); if (!s) { if (!PARTS[id]) return; s = new Swarm(id, id === 'man' || id === 'woman' || id === 'child' ? 1400 : 700, this.mat, id === 'lantern' || id === 'glasses' || id === 'scrap' || id === 'spilt' ? null : this.flat); this.swarms.set(id, s); this.scene.add(s.mesh); if (s.ghost) this.scene.add(s.ghost); } if (s.count >= s.cap) return;
     const d = s.data, o = s.count++ * F; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = ry; d[o + 4] = ph; d[o + 5] = am; d[o + 6] = lean; d[o + 7] = size; rgb(d, o + 8, a); d[o + 11] = pattern; rgb(d, o + 12, b); d[o + 15] = skin; rgb(d, o + 16, c); d[o + 19] = flap;
   }
-  person(l: Look, x: number, y: number, z: number, ry: number, ph: number, am: number, lean = 0, hold = '', holdA = 0xffffff): void {
-    const s = l.size; this.put(l.body, x, y, z, ry, ph, am, lean, s, l.top, l.low, l.hair, l.skin, l.pattern); const hs = l.body === 'child' ? s * 0.98 : s; if (l.hat) this.put(l.hat, x, y - (l.body === 'child' ? 0.03 * s : 0), z, ry, ph, am, lean, hs, l.top, l.hatC !== undefined ? l.hatC : l.hat === 'boater' || l.hat === 'cap' || l.hat === 'sunhat' || l.hat === 'bow' || l.hat === 'tophat' ? l.low : l.top, l.hair, l.skin); if (l.extra) this.put(l.extra, x, y, z, ry, ph, am, lean, hs, l.top, l.low, l.hair, l.skin); if (hold) this.put(hold, x, y, z, ry, ph, am, lean, hs, holdA, l.top, l.low, l.skin);
+  person(l: Look, x: number, y: number, z: number, ry: number, ph: number, am: number, lean = 0, hold = '', holdA = 0xffffff, size = l.size, hat = l.hat): void {
+    if (this.sees && !this.sees(x, y + 0.5, z)) return; const s = size; this.put(l.body, x, y, z, ry, ph, am, lean, s, l.top, l.low, l.hair, l.skin, l.pattern); const hs = l.body === 'child' ? s * 0.98 : s; if (hat) this.put(hat, x, y - (l.body === 'child' ? 0.03 * s : 0), z, ry, ph, am, lean, hs, l.top, l.hatC !== undefined ? l.hatC : hat === 'boater' || hat === 'cap' || hat === 'sunhat' || hat === 'bow' || hat === 'tophat' ? l.low : l.top, l.hair, l.skin); if (l.extra) this.put(l.extra, x, y, z, ry, ph, am, lean, hs, l.top, l.low, l.hair, l.skin); if (hold) this.put(hold, x, y, z, ry, ph, am, lean, hs, holdA, l.top, l.low, l.skin);
   }
-  end(): void { for (const s of this.swarms.values()) { s.flush(this.near); if (s.ghost) s.ghost.visible = s.ghost.visible && this.shadows; } }
+  end(): void { for (const s of this.swarms.values()) { s.flush(this.cut); if (s.ghost) s.ghost.visible = s.ghost.visible && this.shadows; } }
 }
 const rgb = (d: Float32Array, o: number, h: number): void => { d[o] = ((h >> 16) & 255) / 255; d[o + 1] = ((h >> 8) & 255) / 255; d[o + 2] = (h & 255) / 255; };
 const TOPS = [C.coral, C.sea, C.mustard, C.sky, C.white, C.pink, C.navy, C.teal, C.red, C.cream, 0x9fb56a, 0xc98bb0], LOWS = [C.navy, 0xcbb48a, C.teal, 0x7a6a5a, C.white, 0x9b4a44, C.blue, 0x55606b, 0xe0c48e], HAIR = [0x3a2a22, 0x5d3c26, 0x8a5a32, 0xc99a55, 0x241c1c, 0xa34c2c, 0x6d5140], GREY = [0xd9d6ce, 0xc2bfb8, 0xefece4];

@@ -29,7 +29,7 @@ export function lay(F: Frame[], pts: Pt[], ride: Ride, a: number, b: number, c: 
     if (run - last < 2.5 || pts[i].tag === 9 || f.u.y < 0.45) continue; const lower = (r: number): boolean => F.some((q, j) => Math.abs(j - i) > 6 && q.p.y < f.p.y - 0.6 && Math.hypot(q.p.x - f.p.x, q.p.z - f.p.z) < r); if (lower(1.25)) continue; last = run;
     R.crossVectors(f.t, UP).normalize(); const top = f.p.y - 0.3, base = SEA_Y - 0.5, h = top - base, sp = 0.42 + h * 0.055, leg = (s: number, y: number): V3 => { const q = s * (0.42 + (sp - 0.42) * ((top - y) / Math.max(0.1, h))); return [f.p.x + R.x * q, y, f.p.z + R.z * q]; }; if (h < 0.7) continue;
     k.ink(W, M.wood); for (const s of [-1, 1]) k.bar(leg(s, top), leg(s, base), 0.075, 5); k.bar(leg(-1.25, top), leg(1.25, top), 0.07, 4); let y = top - 1.6, flip = 1; while (y > SEA_Y + 0.4) { k.bar(leg(-1, y), leg(1, y), 0.045, 4); k.bar(leg(-flip, y), leg(flip, Math.min(top, y + 1.6)), 0.034, 4); flip = -flip; y -= 1.6; }
-    if (Math.round(run / 2.5) % 2) k.ink(C.bulb, M.bulb).ball(...off(f, 0.56, 0.05), 0.07, 5);
+    if (Math.round(run / 2.5) % 2) { k.ink(C.iron, M.metal).bar(off(f, 0.36, -0.02), off(f, 0.58, 0.02), 0.026, 4).bar(off(f, 0.58, 0), off(f, 0.58, 0.09), 0.04, 6); k.ink(C.bulb, M.bulb).ball(...off(f, 0.58, 0.16), 0.09, 7); }
   } return k;
 }
 /** A small painted boat on wheels. The first one carries a lamp. */
@@ -56,6 +56,8 @@ export class Rails {
   private point(track: string, on: boolean): void { this.arrow.visible = on; if (!on) return; const c = cursorOf(track), [dx, dz] = DIR[c.h]; this.arrow.position.set(this.side * (TRACK_X + (c.x + dx * 0.45) * CELL), hy(c.y) + 0.55, -(this.mid + (c.z + dz * 0.45 + 0.5) * CELL)); this.arrow.rotation.y = Math.atan2(-this.side * dx, dz); }
   /** The end of the track, for the camera. */
   end(track: string): { x: number; z: number; y: number } { const c = track ? cursorOf(track) : START; return { x: this.side * (TRACK_X + c.x * CELL), z: this.mid + (c.z + 0.5) * CELL, y: hy(c.y) }; }
+  /** Points along the track: all of it, or only the last stretch and a little way ahead. */
+  points(all: boolean): Vector3[] { const P = this.F.map((f) => f.p); if (all || !P.length) return P; const e = P[P.length - 1]; return [...P.filter((p) => p.distanceTo(e) < 9), this.arrow.position.clone().multiplyScalar(2).sub(e)]; }
   world(x: number, z: number): { x: number; z: number } { return { x: this.side * (TRACK_X + x * CELL), z: this.mid + (z + 0.5) * CELL }; }
   /** Which piece is under a finger, or -1. */
   pieceAt(x: number, y: number): number { let best = -1, m = 24; this.F.forEach((f, i) => { const q = this.view.at(f.p.x, f.p.y, -f.p.z), d = Math.hypot(q.x - x, q.y - y); if (d < m) { m = d; best = this.pts[i].piece; } }); return best; }

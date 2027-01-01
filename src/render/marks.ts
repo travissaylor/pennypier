@@ -4,7 +4,7 @@ import { GLYPH } from './glyphs.ts';
 /** Thought bubbles, coins and sparks that float over the pier. All of them are drawn together in two calls. */
 const THINK = ['lovely', 'wow', 'sour', 'sweet', 'weak', 'strong', 'warm', 'icy', 'cold', 'dear', 'bargain', 'sold', 'line', 'loo', 'tired', 'litter', 'noise', 'sick', 'tame', 'scary', 'view', 'wet', 'hot', 'dark', 'won', 'lost', 'catch', 'music', 'odd', 'shut', 'mended', 'sit', 'gull', 'bell'], CELL = 96, COLS = 10, TW = 1024, TH = 640, CHARS = '+-$0123456789.,';
 const cell = (i: number): [number, number, number, number] => { const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL; return [x / TW, 1 - (y + CELL) / TH, (x + CELL) / TW, 1 - y / TH]; };
-interface Mark { x: number; y: number; z: number; age: number; life: number; kind: 'think' | 'coin' | 'icon'; id: string; big: number; dx: number }
+interface Mark { x: number; y: number; z: number; age: number; life: number; kind: 'think' | 'coin' | 'icon'; id: string; big: number; dx: number; cents?: number }
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; r: number; g: number; b: number; fall: number; glow: boolean; spin: number }
 const cap = 420, ADV: Record<string, number> = { '.': 0.26, ',': 0.26, '-': 0.5, '+': 0.54 };
 export class Marks {
@@ -24,7 +24,11 @@ export class Marks {
   }
   private glyph(ch: string): [number, number, number, number] { const i = CHARS.indexOf(ch), X = (i % COLS) * CELL, Y = 400 + Math.floor(i / COLS) * 90; return [X / TW, 1 - (Y + 88) / TH, (X + CELL) / TW, 1 - Y / TH]; }
   think(id: string, x: number, y: number, z: number): void { if (!THINK.includes(id)) return; if (this.list.filter((m) => m.kind === 'think').length > 34) { const i = this.list.findIndex((m) => m.kind === 'think'); this.list.splice(i, 1); } this.list.push({ x, y, z, age: 0, life: 2.1, kind: 'think', id, big: 1, dx: 0 }); }
-  coin(cents: number, x: number, y: number, z: number, big = 1): void { if (this.list.length > 70) return; const t = cents < 100 ? `+${cents}` : cents % 100 && cents < 2000 ? `+$${(cents / 100).toFixed(2)}` : `+$${Math.round(cents / 100)}`; this.list.push({ x, y, z, age: 0, life: 1.25, kind: 'coin', id: cents < 100 ? `+$0.${String(cents).padStart(2, '0')}` : t, big, dx: 0 }); }
+  /** Money going up. Sales at one spot within half a second show as one sum, so that a busy stall can still be read. */
+  coin(cents: number, x: number, y: number, z: number, big = 1): void {
+    const near = this.list.find((m) => m.kind === 'coin' && m.age < 0.55 && Math.hypot(m.x - x, m.z - z) < 1.9), sum = cents + (near?.cents ?? 0), id = sum < 2000 && sum % 100 ? `+$${(sum / 100).toFixed(2)}` : `+$${Math.round(sum / 100)}`;
+    if (near) { near.cents = sum; near.id = id; if (sum >= 1000) near.big = Math.max(near.big, 1.25); } else if (this.list.length < 70) this.list.push({ x, y, z, age: 0, life: 1.25, kind: 'coin', id, big, dx: 0, cents });
+  }
   /** Paper, sparks or drops thrown from one spot. */
   burst(x: number, y: number, z: number, n: number, o: { hex: number[]; speed: number; up?: number; size: number; life: number; fall?: number; glow?: boolean; flat?: number }): void {
     for (let i = 0; i < n && this.sparks.length < 900; i++) { const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), v = o.speed * (0.6 + Math.random() * 0.4), h = o.hex[i % o.hex.length]; this.sparks.push({ x, y, z, vx: Math.cos(a) * r * v, vy: u * v * (o.flat ?? 1) + (o.up ?? 0), vz: Math.sin(a) * r * v, age: 0, life: o.life * (0.7 + Math.random() * 0.5), size: o.size * (0.7 + Math.random() * 0.6), r: ((h >> 16) & 255) / 255, g: ((h >> 8) & 255) / 255, b: (h & 255) / 255, fall: o.fall ?? 5, glow: !!o.glow, spin: Math.random() * 6 }); }

@@ -140,6 +140,14 @@ export class Kit {
     }
     return this;
   }
+  /** The same model for seeing from far off: everything within one small cube of space, if it is the same paint, becomes one corner. */
+  coarse(size: number): this {
+    const from = new Map<string, number>(), N = this.n, lead: number[] = [], to: number[] = [], sum: number[] = [], P = this.p, n = P.length / 3, p: number[] = [], nn: number[] = [], c: number[] = [], k: number[] = [], u: number[] = [];
+    for (let v = 0; v < n; v++) { const C = this.c, K = this.k, id = [Math.round(P[v * 3] / size), Math.round(P[v * 3 + 1] / size), Math.round(P[v * 3 + 2] / size), K[v * 2], Math.round(K[v * 2 + 1] * 4), Math.round(C[v * 4] * 9), Math.round(C[v * 4 + 1] * 9), Math.round(C[v * 4 + 2] * 9)].join(), first = from.get(id), /* The back of a thin sheet stays apart from its front, or the light on both would cancel out. */ back = first !== undefined && N[v * 3] * lead[first * 3] + N[v * 3 + 1] * lead[first * 3 + 1] + N[v * 3 + 2] * lead[first * 3 + 2] < -0.3, name = back ? `${id}b` : id; let q = from.get(name); if (q === undefined) { lead.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]); q = sum.length; from.set(name, q); sum.push(0); for (const a of [p, nn]) a.push(0, 0, 0); c.push(0, 0, 0, 0); k.push(K[v * 2], K[v * 2 + 1]); u.push(this.u[v * 2], this.u[v * 2 + 1]); } to.push(q); sum[q]++; for (let e = 0; e < 3; e++) { p[q * 3 + e] += P[v * 3 + e]; nn[q * 3 + e] += this.n[v * 3 + e]; } for (let e = 0; e < 4; e++) c[q * 4 + e] += C[v * 4 + e]; }
+    sum.forEach((m, q) => { const l = Math.hypot(nn[q * 3], nn[q * 3 + 1], nn[q * 3 + 2]) || 1; for (let e = 0; e < 3; e++) { p[q * 3 + e] /= m; nn[q * 3 + e] /= l; } for (let e = 0; e < 4; e++) c[q * 4 + e] /= m; });
+    const i: number[] = [], had = new Set<string>(); for (let t = 0; t < this.i.length; t += 3) { const [x, y, z] = [to[this.i[t]], to[this.i[t + 1]], to[this.i[t + 2]]]; if (x === y || y === z || z === x) continue; const id = x < y && x < z ? `${x},${y},${z}` : y < z ? `${y},${z},${x}` : `${z},${x},${y}`; if (had.has(id)) continue; had.add(id); i.push(x, y, z); }
+    this.p = p; this.n = nn; this.c = c; this.k = k; this.u = u; this.i = i; return this;
+  }
   /** A pretend mesh for the mirror image, and simple counts for tests. */
   get tris(): number { return this.i.length / 3; }
   /** Soft lights round every bulb, as one mesh of squares that always face the viewer. */

@@ -1,11 +1,11 @@
-import { chromium, firefox, webkit } from 'playwright';
+import { mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { chromium, firefox, webkit } from 'playwright';
 /** Opens the game the way a phone would and gives back a few hands to play it with. */
-export const URL0 = process.env.PIER ?? 'http://localhost:5210/pennypier/', OUT = process.env.OUT ?? 'C:/Users/travi/AppData/Local/Temp/pk';
+export const URL0 = process.env.PIER ?? 'http://localhost:5210/pennypier/', OUT = process.env.OUT ?? fileURLToPath(new URL('../../dev/out/pics', import.meta.url)); mkdirSync(OUT, { recursive: true });
 export const SIZES = { tall: [390, 844, 3], wide: [844, 390, 3], lap: [1440, 860, 1], small: [375, 667, 2], big: [430, 932, 3] };
 export async function launch(engine = 'chromium', size = 'tall', opt = {}) {
   const [width, height, dpr] = SIZES[size], b = await ({ chromium, firefox, webkit }[engine]).launch(engine === 'chromium' ? { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}), touch = size !== 'lap';
   const make = () => b.newContext({ viewport: { width, height }, deviceScaleFactor: opt.dpr ?? Math.min(2, dpr), ...(engine === 'firefox' ? {} : { hasTouch: touch, isMobile: touch }), ...(opt.ctx ?? {}) }), errors = []; let ctx, page;
-  const hear = () => { page.on('pageerror', (e) => errors.push(`${e.message}\n${(e.stack ?? '').split('\n').slice(1, 4).join('\n')}`)); page.on('console', (m) => { if (m.type() === 'error' || /GL_|WebGL/.test(m.text())) errors.push(m.text().slice(0, 300)); }); };
+  const hear = () => { page.on('pageerror', (e) => errors.push(`${e.message}\n${(e.stack ?? '').split('\n').slice(1, 4).join('\n')}`)); page.on('console', (m) => { if (m.type() === 'error' || (/GL_|WebGL/.test(m.text()) && !/^\[?JavaScript Warning/.test(m.text()))) errors.push(m.text().slice(0, 300)); }); };
   ctx = await make(); page = await ctx.newPage(); hear();
   const P = { b, ctx, page, errors, touch,
     /** A phone that has never seen the game, or one that already holds this save. */
