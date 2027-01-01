@@ -27,7 +27,7 @@ export class App {
   screens!: { title: () => Screen; morning: () => Screen; day: () => Screen; evening: () => Screen };
   /** Opens the card of one building. */
   openStall!: (id: number) => void; openTrack!: () => void; openBook!: (tab: string) => void; openRide!: () => void;
-  cart: Cart = { spent: 0, got: { lemons: 0, sugar: 0, ice: 0, cups: 0 }, day: 0, town: -1 }; tab: 'mix' | 'stock' | 'stalls' | 'bill' = 'mix'; private newsRef: News[] | null = null; private newsAt = 0;
+  cart: Cart = { spent: 0, got: { lemons: 0, sugar: 0, ice: 0, cups: 0 }, day: 0, town: -1 }; tab: 'mix' | 'stock' | 'stalls' | 'bill' = 'mix'; private newsRef: News[] | null = null; private newsAt = 0; private late = false;
   constructor(readonly root: HTMLElement, canvas: HTMLCanvasElement, store: Store) {
     this.store = store; this.sound = new Sound(); this.view = new View(canvas); this.life = new Life(this.view); this.rails = new Rails(this.view); this.snap = new Snap(this.view); const s = store.load(); this.game = new Game(s?.world ?? newWorld((Math.random() * 2 ** 31) >>> 0)); if (s) { this.fresh = false; this.evening = s.evening; this.first = s.first; } this.view.who = (id) => this.game.regular(id)?.face ?? null; this.apply(); this.listen(canvas); this.size();
     this.life.onThunder = () => this.sound.play('thunder'); this.life.onBurst = () => this.sound.play('firework', 0.6); this.rails.onSplash = (x, y, z) => { this.life.marks.burst(x, y, z, 26, { hex: [0xffffff, 0xd8eef0, 0x9fd3dc], speed: 3.4, up: 3.6, size: 0.17, life: 0.9, fall: 9 }); this.sound.play('splash', 0.6); };
@@ -47,8 +47,8 @@ export class App {
   title(): void { this.keep(); this.day = null; this.evening = this.game.world.phase === 'evening' ? this.evening : null; this.go(this.screens.title); }
   /** Goes to wherever this game was left. */
   enter(): void {
-    const w = this.game.world; this.fresh = false; this.life.clear(); this.view.forget(); if (w.run) { this.day = this.game.resume(); if (this.day) { this.paused = true; this.look(); this.go(this.screens.day); return; } w.run = null; }
-    this.day = null; this.look(true); if (w.phase === 'evening' && this.evening) { this.game.news = this.evening.news; this.newsRef = this.game.news; this.newsAt = this.evening.told ?? 0; this.go(this.screens.evening); } else { if (w.phase === 'evening') { this.game.next(); this.keep(); } this.go(this.screens.morning); } if (w.offer.length && w.phase === 'morning') this.push(keepsake(this));
+    if (this.store.behind) this.follow(); const w = this.game.world; this.fresh = false; this.life.clear(); this.view.forget(); if (w.run) { this.day = this.game.resume(); if (this.day) { this.paused = true; this.look(); this.go(this.screens.day); return; } w.run = null; }
+    this.day = null; this.look(true); if (w.phase === 'evening' && this.evening) { this.game.news = this.evening.news; this.newsRef = this.game.news; this.newsAt = this.evening.told ?? 0; this.go(this.screens.evening); } else { if (w.phase === 'evening') { this.game.next(); this.keep(); } this.go(this.screens.morning); } if (w.phase === 'morning') this.offer();
   }
   /** Redraws the world after something has been built, moved or bought. */
   look(jump = false): void { const g = this.game; this.view.sync(g); this.life.sync(g, this.day); resign('coaster', g.pier.trackName.toUpperCase()); if (this.top?.id !== 'track') this.rails.sync(g); const eve = g.world.phase === 'evening' && !this.day; this.hourTo = eve ? (g.has().lamps >= 3 ? 21 : 19.35) : 8.9; if (jump || this.set.calm) this.hour = this.hourTo; }
@@ -59,7 +59,9 @@ export class App {
   private unseen(): News[] { const n = this.game.news; if (n !== this.newsRef) { this.newsRef = n; this.newsAt = 0; } return n.slice(this.newsAt); }
   /** Cards that nobody has read yet. */
   cards(): Card[] { return cardsOf(this.unseen()); }
-  showNews(then?: () => void): void { const c = this.cards(); this.newsAt = this.game.news.length; if (this.evening) this.evening.told = this.newsAt; this.look(); this.hud?.update(); if (c.length) this.push(newsCards(this, c, then)); else if (this.game.world.offer.length) this.push(keepsake(this, then)); else then?.(); this.save(); }
+  showNews(then?: () => void): void { const c = this.cards(); this.newsAt = this.game.news.length; if (this.evening) this.evening.told = this.newsAt; this.look(); this.hud?.update(); if (c.length) this.push(newsCards(this, c, then)); else if (!this.offer(then)) then?.(); this.save(); }
+  /** Puts out the next choice of keepsakes, if there is one and it is not out already. */
+  offer(then?: () => void): boolean { if (!this.game.world.offer.length) return false; if (!this.panels.some((p) => p.id === 'keepsake')) this.push(keepsake(this, then)); return true; }
   /** After a move that may have finished something: shows the cards, and a line for each small achievement. */
   announce(then?: () => void): void { const u = this.unseen(); for (const n of u) if (n.k === 'award') { const a = AWARD[n.id]; this.toast([this.snap.pic(a.icon), h('span', null, h('small', null, 'Achievement'), h('br'), h('b', null, a.name))]); this.sound.play('goal', 0.6); } this.showNews(then); }
   toast(text: Kid, act?: { name: string; go: () => void }): void { toast(this, text, act); }
@@ -72,19 +74,24 @@ export class App {
   private hear(e: Ev): void { const s = this.sound; if (e.t === 'sale') s.play('coin', 0.5); else if (e.t === 'think') { if (e.what === 'lovely' || e.what === 'wow') s.play('happy', 0.4); } else if (['bell', 'catch', 'break', 'mend', 'shoo', 'swept', 'gull', 'won', 'sick', 'dusk', 'boat', 'soldout', 'jug'].includes(e.t)) s.play(e.t); else if (e.t === 'ride' && e.on) s.play('ride', 0.5); }
   close(): void { const d = this.day; if (!d) return; this.evening = this.game.close(d); this.day = null; this.look(); this.keep(); this.sound.play('close'); this.go(this.screens.evening); }
   /** Sleeps until morning. */
-  tomorrow(): void { const n = this.game.next(); this.evening = null; this.life.clear(); this.look(); if (!this.set.calm) { this.night = 1; } this.keep(); this.go(this.screens.morning); void n; this.showNews(); }
+  tomorrow(): void { this.game.next(); this.evening = null; this.life.clear(); this.look(); if (!this.set.calm) { this.night = 1; } this.keep(); this.go(this.screens.morning); this.showNews(); }
   /** Lets the last few people go home at once, and counts the till. */
   finishDay(): void { const d = this.day; if (!d) return; while (!d.over) { d.step(); d.events.length = 0; } this.paused = false; this.close(); }
 
   // ---- Keeping it safe ----
 
   save(): void { this.saveIn = 0.5; }
-  keep(): boolean { this.saveIn = 0; if (this.fresh) return true; if (this.game.world.run && this.day) this.game.world.run.t = this.day.t; return this.store.save(this.game.world, this.evening, this.first); }
+  keep(): boolean {
+    this.saveIn = 0; if (this.fresh) return true; if (this.store.behind) { this.late = true; return false; } if (this.game.world.run && this.day) this.game.world.run.t = this.day.t;
+    const was = this.store.failed, ok = this.store.save(this.game.world, this.evening, this.first); if (!ok && !was) setTimeout(() => this.toast('This browser is not keeping your game. Save a copy in Settings before you close it.'), 900); return ok;
+  }
+  /** Takes up the game that another window has carried further, so that neither one goes over the other. */
+  private follow(): boolean { const s = this.store.load(); if (!s) return false; this.game = new Game(s.world); this.evening = s.evening; this.first = s.first; this.day = null; this.fresh = false; this.view.forget(); return true; }
   replace(g: Game, evening: Evening | null, first: number): void { this.game = g; this.evening = evening; this.first = first; this.day = null; this.fresh = false; this.view.forget(); this.keep(); }
 
   /** The page is going out of sight. The pier waits. */
-  away(): void { if (this.day) this.paused = true; this.keep(); this.store.keep(); this.sound.rest(); this.stopped = true; }
-  back(): void { this.stopped = false; this.last = 0; this.sound.wake(); this.base?.refresh?.(); }
+  away(): void { if (this.day) this.paused = true; if (this.base?.id !== 'title') this.keep(); this.store.keep(); this.sound.rest(); this.stopped = true; }
+  back(): void { this.stopped = false; this.last = 0; this.late ||= this.store.behind; this.sound.wake(); this.base?.refresh?.(); }
   key(e: KeyboardEvent): void { const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return; if ((e.key === 'Enter' || e.key === ' ') && t.tagName === 'BUTTON' && t.matches(':focus-visible')) return; const top = this.top; if (top?.key?.(e.key)) { e.preventDefault(); return; } if (e.key === 'Escape' && this.panels.length) { this.pop(); e.preventDefault(); return; } const w = this.view.want, k = e.key; if (k === 'g' && !this.panels.length && this.base?.id !== 'title') { this.openBook(''); e.preventDefault(); return; } if (k === 'ArrowUp' || k === 'w') w.z += 3; else if (k === 'ArrowDown' || k === 's') w.z -= 3; else if (k === 'ArrowLeft' || k === 'a') w.x -= 1.5; else if (k === 'ArrowRight' || k === 'd') w.x += 1.5; else return; this.bound(); e.preventDefault(); }
 
   // ---- The view ----
@@ -115,7 +122,7 @@ export class App {
   // ---- Every frame ----
 
   frame(now: number): void {
-    const real = Math.min(0.1, (now - this.last) / 1000 || 0.016); this.last = now; if (this.stopped) return; const v = this.view, d = this.day, held = this.paused || this.panels.some((p) => !p.live), speed = held ? 0 : this.set.speed;
+    const real = Math.min(0.1, (now - this.last) / 1000 || 0.016); this.last = now; if (this.stopped) return; if (this.late) { this.late = false; if (this.follow()) { this.look(true); this.go(this.screens.title); this.toast('You played on in another window. Here is that game.'); } } const v = this.view, d = this.day, held = this.paused || this.panels.some((p) => !p.live), speed = held ? 0 : this.set.speed;
     if (this.vz || this.vx) { v.want.z += this.vz * real; v.want.x += this.vx * real; const k = Math.exp(-real * 4.2); this.vx *= k; this.vz *= k; this.bound(); if (Math.abs(this.vx) + Math.abs(this.vz) < 0.15) this.vx = this.vz = 0; }
     if (d && !d.over && speed) { this.acc += real * speed; while (this.acc >= DT && !d.over) { d.step(); this.acc -= DT; if (d.events.length) this.drain(); } if ((this.dayin += real) > 4) { this.dayin = 0; this.keep(); } }
     if (this.night > 0) { this.night = Math.max(0, this.night - real / 1.5); const t = 1 - this.night; this.hour = t < 0.5 ? 21 + t * 6 : 5 + (t - 0.5) * 2 * 3.9; if (!this.night) this.hour = this.hourTo; } else if (!d) this.hour += (this.hourTo - this.hour) * Math.min(1, real * 1.6); else this.hour = d.hour;

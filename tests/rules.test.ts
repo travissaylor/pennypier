@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEF } from '../src/sim/catalog.ts';
+import { DRAWINGS } from '../src/sim/coaster.ts';
 import { DT, type Day } from '../src/sim/day.ts';
 import { Game, newWorld, type World } from '../src/sim/game.ts';
 import { bestRecipe, buyFor, taste, type Recipe, type Sip } from '../src/sim/lemonade.ts';
@@ -44,6 +45,11 @@ describe('building', () => {
   it('gives every cent back for a fresh mistake', () => { const g = ready(), s = g.spots('shade')[0], cash = g.pier.cash, b = g.build('shade', s.side, s.bay)!; expect(g.pier.cash).toBeLessThan(cash); g.sell(b.id); expect(g.pier.cash).toBe(cash); });
   it('gives back part of the price later', () => { const g = ready(), b = g.pier.buildings.find((x) => x.def === 'ices')!; g.close(run(g.open())); const cash = g.pier.cash, back = g.refund(b); g.sell(b.id); expect(back).toBe(Math.round(DEF.ices.cost * 0.6)); expect(g.pier.cash).toBe(cash + back); });
   it('never lets two things share a bay, and refuses what costs too much', () => { const g = ready(), b = g.pier.buildings.find((x) => x.def === 'ices')!; expect(g.build('hoopla', b.side, b.bay)).toBeNull(); expect(g.move(b.id, b.side, -1)).toBe(false); g.pier.cash = 0; const s = g.spots('bench')[0]; expect(s ? g.build('bench', s.side, s.bay) : null).toBeNull(); });
+  it('makes no money out of laying a track and taking it up again, even where building is cheap', () => {
+    const g = new Game(newWorld(3)); g.world.coast = 1; expect(g.travel(1)).toBe(true); g.world.keepsakes.nails = 3; g.pier.cash = 9e6; g.pier.halves = 10; for (const id of ['coaster', 'drawing:pike']) g.give(id); const t = DRAWINGS[0].track; let cash = g.pier.cash;
+    for (let i = 0; i < 3; i++) { const s = g.spots('coaster')[0], b = g.build('coaster', s.side, s.bay)!; expect(g.layTrack(t)).toBe(true); g.sell(b.id); expect(g.pier.cash).toBeLessThan(cash); cash = g.pier.cash; }
+    const s = g.spots('coaster')[0]; g.build('coaster', s.side, s.bay); g.layTrack(t); const longer = DRAWINGS.find((d) => d.track.length > t.length)!.track, there = g.trackBill(longer); g.layTrack(longer); expect(there + g.trackBill(t)).toBeGreaterThan(0);
+  });
   it('keeps the stand for good', () => { const g = ready(), s = g.pier.buildings.find((b) => b.def === 'stand')!; expect(g.sell(s.id)).toBe(0); expect(g.find(s.id)).toBeTruthy(); });
 });
 describe('weather and posters', () => {

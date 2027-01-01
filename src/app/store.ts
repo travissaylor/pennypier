@@ -27,12 +27,17 @@ export interface Shelf { getItem(k: string): string | null; setItem(k: string, v
 export class Store {
   n = 0; failed = false; damaged = 0; settings: Settings = { ...SETTINGS };
   constructor(private box: Shelf | null) { try { const s = box?.getItem(PREF); if (s) this.settings = { ...SETTINGS, ...(JSON.parse(s) as Partial<Settings>) }; } catch { /* Start with the usual settings. */ } }
-  load(): Save | null { let best: Save | null = null; for (const k of SLOTS) { let raw: string | null = null; try { raw = this.box?.getItem(k) ?? null; } catch { /* Storage is closed to us. */ } if (!raw) continue; const s = unpack(raw); if (!s) { this.damaged++; continue; } if (!best || s.n > best.n) best = s; } if (best) this.n = best.n; return best; }
-  save(world: World, evening: Evening | null, first: number): boolean { const s: Save = { app: 'pennypier', v: VERSION, n: ++this.n, when: Date.now(), world, evening, first }; try { this.box?.setItem(SLOTS[this.n % SLOTS.length], pack(s)); this.failed = false; return true; } catch { this.failed = true; return false; } }
+  /** The highest count on the device, whether or not that save can still be read. */
+  private peek(): number { let n = 0; for (const k of SLOTS) try { n = Math.max(n, +(/"n":(\d+)/.exec(this.box?.getItem(k)?.slice(0, 120) ?? '')?.[1] ?? 0)); } catch { /* Storage is closed to us. */ } return n; }
+  /** Another window has saved since this one last did. */
+  get behind(): boolean { return this.peek() > this.n; }
+  load(): Save | null { this.damaged = 0; let best: Save | null = null; for (const k of SLOTS) { let raw: string | null = null; try { raw = this.box?.getItem(k) ?? null; } catch { /* Storage is closed to us. */ } if (!raw) continue; const s = unpack(raw); if (!s) { this.damaged++; continue; } if (!best || s.n > best.n) best = s; } this.n = this.peek(); return best; }
+  save(world: World, evening: Evening | null, first: number): boolean { const s: Save = { app: 'pennypier', v: VERSION, n: ++this.n, when: Date.now(), world, evening, first }; try { if (!this.box) throw new Error('nowhere to save'); this.box.setItem(SLOTS[this.n % SLOTS.length], pack(s)); this.failed = false; return true; } catch { this.failed = true; return false; } }
   keep(): void { try { this.box?.setItem(PREF, JSON.stringify(this.settings)); } catch { /* Nothing to be done. */ } }
   /** Holds one game that was swapped for another. */
   drawer(put?: string): string | null { try { if (put !== undefined) this.box?.setItem('pennypier.drawer', put); return this.box?.getItem('pennypier.drawer') ?? null; } catch { return null; } }
-  wipe(): void { for (const k of SLOTS) try { this.box?.removeItem(k); } catch { /* Nothing to be done. */ } this.n = 0; }
+  /** Empties the slots. The count goes on, so that an old window can never outrank what comes next. */
+  wipe(): void { for (const k of SLOTS) try { this.box?.removeItem(k); } catch { /* Nothing to be done. */ } }
 }
 /** A save as text that can be carried to another device. */
 export const toText = (s: Save): string => pack(s);

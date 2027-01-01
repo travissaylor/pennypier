@@ -80,7 +80,7 @@ export class Game {
     if (p.town) m.build *= AGAIN; for (const t of this.town.twists) { if (t.mods) bend(m, t.mods); if (t.week) m.heads *= t.week[(day - 1) % 7]; }
     const h = this.happening(day); if (h) { if (h.h.mods) bend(m, h.h.mods); if (h.prep.mods) bend(m, h.prep.mods); }
     if (p.works.includes('icebox')) m.iceKeep += 0.67; if (p.works.includes('barometer')) m.sharp += 1; if (p.works.includes('illumination')) { m.heads *= 1.12; m.mood += 3; } m.iceKeep = Math.min(1, m.iceKeep);
-    m.goods *= 1; return m;
+    return m;
   }
   /** What is on today, if anything, and how the player got ready for it. */
   happening(day = this.pier.day): { h: Happening; prep: Prep; i: number } | null {
@@ -106,9 +106,8 @@ export class Game {
   dayIn(w: Weather = this.weather(), poster = this.pier.poster): DayIn {
     const p = this.pier, m = this.mods(), r = this.rates(), t = this.thrillRide();
     const goods = { lemons: p.lemons.reduce((a, b) => a + b, 0), sugar: p.sugar, ice: p.ice, cups: p.cups };
-    return { seed: p.seed, day: p.day, base: this.town.base, mix: this.mixToday(), weather: w, buildings: p.buildings.map((b) => ({ ...b })), bays: this.bays, broken: [...p.broken], name: p.name, recipe: { ...p.recipe }, price: p.price, stance: p.stance, brings: this.brings(w, poster), poster, post: p.post, stock: goods, rate: r, works: [...p.works], mods: m, guests: this.guests(), biting: this.biting(), track: t && t.ok ? { thrill: t.thrill, queasy: t.queasy, time: t.time, ok: true } : null, fish: p.fish, hands: HAND as Record<string, HandSkill> };
+    return { seed: p.seed, day: p.day, base: this.town.base, mix: this.town.mix, weather: w, buildings: p.buildings.map((b) => ({ ...b })), bays: this.bays, broken: [...p.broken], name: p.name, recipe: { ...p.recipe }, price: p.price, stance: p.stance, brings: this.brings(w, poster), poster, post: p.post, stock: goods, rate: r, works: [...p.works], mods: m, guests: this.guests(), biting: this.biting(), track: t && t.ok ? { thrill: t.thrill, queasy: t.queasy, time: t.time, ok: true } : null, fish: p.fish, hands: HAND as Record<string, HandSkill> };
   }
-  private mixToday(): PerKind { return this.town.mix; }
   /** Who is expected today, by the forecast. */
   crowd(f: Weather = this.forecast(), poster = this.pier.poster): { heads: number; by: PerKind } { const i = this.dayIn(f, poster); return crowdOf(i, lampsOf(i.buildings)); }
   sip(w: Weather, dark = false): Sip { return { temp: w.temp - (dark ? 5 : 0), wind: w.wind, fog: w.parts[1] === 'fog', dark, kettle: this.pier.works.includes('kettle') }; }
@@ -165,7 +164,7 @@ export class Game {
   worthOf(b: Placed): number { const d = DEF[b.def]; let c = d.cost; for (let l = 2; l <= b.level; l++) c += this.upCost({ ...b, level: l - 1 }, true); return Math.round(c * 0.6); }
   /** What selling returns: everything if it was bought since the last day, or six tenths. */
   refund(b: Placed): number { return b.paid || this.worthOf(b); }
-  sell(id: number): number { const p = this.pier, i = p.buildings.findIndex((b) => b.id === id); if (i < 0 || p.buildings[i].def === 'stand') return 0; const b = p.buildings[i], back = this.refund(b); if (b.paid) this.world.life.undone++; p.buildings.splice(i, 1); p.cash += back; if (b.def === 'coaster' && p.track) { p.cash += Math.round(trackCost(p.track) * 0.75); p.draft = p.track; p.track = ''; } if (p.post === id) p.post = 1; return back; }
+  sell(id: number): number { const p = this.pier, i = p.buildings.findIndex((b) => b.id === id); if (i < 0 || p.buildings[i].def === 'stand') return 0; const b = p.buildings[i], back = this.refund(b); if (b.paid) this.world.life.undone++; p.buildings.splice(i, 1); p.cash += back; if (b.def === 'coaster' && p.track) { p.cash += Math.round(trackCost(p.track) * 0.75 * this.mods().build); p.draft = p.track; p.track = ''; } if (p.post === id) p.post = 1; return back; }
   upCost(b: Placed, plain = false): number { const base = b.def === 'stand' ? [0, usd(30), usd(260)][b.level] ?? 0 : DEF[b.def].cost * [0, 0.85, 1.7][b.level]; return b.level >= 3 ? 0 : Math.round((base * (plain ? 1 : this.mods().build)) / 100) * 100; }
   canUp(b: Placed): boolean { const d = DEF[b.def]; return this.knows('upgrades') && b.level < 3 && (earns(d) || d.id === 'band') && d.id !== 'barrow'; }
   upgrade(id: number): boolean { const b = this.find(id); if (!b || !this.canUp(b)) return false; const c = this.upCost(b); if (c > this.pier.cash) return false; this.pier.cash -= c; b.level++; if (b.paid) b.paid += c; this.pier.stats.levels++; this.check(); return true; }
@@ -196,21 +195,21 @@ export class Game {
   thrill(): number { const r = this.thrillRide(); return r?.ok ? r.thrill : 0; }
   tricks(): number { return new Set([...this.pier.track].filter((id) => PIECE[id].special)).size; }
   /** Opening a new layout costs the difference. Track you take up comes back at three quarters. */
-  trackBill(track: string): number { const old = this.pier.track, m = this.mods().build; if (!old) return Math.round(trackCost(track) * m); const count = (t: string) => { const c: Record<string, number> = {}; for (const id of t) c[id] = (c[id] ?? 0) + 1; return c; }, a = count(old), b = count(track); let n = 0; for (const id of new Set([...old, ...track])) { const d = (b[id] ?? 0) - (a[id] ?? 0); n += d > 0 ? d * PIECE[id].cost * m : d * PIECE[id].cost * 0.75; } return Math.round(n); }
+  trackBill(track: string): number { const old = this.pier.track, m = this.mods().build; if (!old) return Math.round(trackCost(track) * m); const count = (t: string) => { const c: Record<string, number> = {}; for (const id of t) c[id] = (c[id] ?? 0) + 1; return c; }, a = count(old), b = count(track); let n = 0; for (const id of new Set([...old, ...track])) { const d = (b[id] ?? 0) - (a[id] ?? 0); n += d * PIECE[id].cost * m * (d > 0 ? 1 : 0.75); } return Math.round(n); }
   layTrack(track: string, name?: string): boolean { const p = this.pier, c = this.trackBill(track); if (!isClosed(track) || c > p.cash || !p.buildings.some((b) => b.def === 'coaster')) return false; p.cash -= c; p.track = track; p.draft = ''; if (name) p.trackName = name.slice(0, 22); const b = p.buildings.find((x) => x.def === 'coaster')!; b.day = p.day + (this.world.phase === 'evening' ? 1 : 0); this.check(); return true; }
 
   // ---- Suiting the day ----
 
-  private ctx(w: Weather, part: number, day: number): Ctx { return { temp: w.temp - (part === 2 ? 5 : part === 0 ? 2 : 0), sky: w.parts[part], wind: w.wind, dark: part === 2 && this.has().lamps >= 3, biting: day === this.pier.day ? this.guessBite(w) : this.guessBite(w), landmarks: new Set(this.pier.buildings.filter((b) => DEF[b.def].landmark).map((b) => b.def)).size, gulls: true }; }
+  private ctx(w: Weather, part: number): Ctx { return { temp: w.temp - (part === 2 ? 5 : part === 0 ? 2 : 0), sky: w.parts[part], wind: w.wind, dark: part === 2 && this.has().lamps >= 3, biting: this.guessBite(w), landmarks: new Set(this.pier.buildings.filter((b) => DEF[b.def].landmark).map((b) => b.def)).size, gulls: true }; }
   private guessBite(w: Weather): Bait { return w.wind >= 2 ? 'squid' : w.parts[0] === 'fog' || w.parts[0] === 'cloud' || w.parts[0] === 'rain' ? 'shrimp' : 'worms'; }
   /** How well one setting would suit a day like this one, for the people expected. */
-  suits(def: string, pick: string, w: Weather, by: PerKind, day = this.pier.day): number {
+  suits(def: string, pick: string, w: Weather, by: PerKind): number {
     const d = DEF[def], q = d.picks?.find((x) => x.id === pick); if (!q) return 1; const eve = this.has().lamps >= 3; let s = 0, n = 0;
-    for (let part = 0; part < 3; part++) { const c = this.ctx(w, part, day); for (const k of KINDS) { const a = by[k] * d.like[k] * [KIND[k].when[0], (KIND[k].when[1] + KIND[k].when[2]) * 0.8, eve ? KIND[k].when[3] : 0.15][part]; s += Math.min(1.9, q.fit(c, k)) * a * (1 - (q.cog ?? d.cog) * 0.5); n += a; } } return n ? s / n : 0;
+    for (let part = 0; part < 3; part++) { const c = this.ctx(w, part); for (const k of KINDS) { const a = by[k] * d.like[k] * [KIND[k].when[0], (KIND[k].when[1] + KIND[k].when[2]) * 0.8, eve ? KIND[k].when[3] : 0.15][part]; s += Math.min(1.9, q.fit(c, k)) * a * (1 - (q.cog ?? d.cog) * 0.5); n += a; } } return n ? s / n : 0;
   }
   bestPick(b: Placed, w: Weather, by: PerKind): { pick: string; now: number; best: number } {
     const d = DEF[b.def]; let best = -1, pick = b.pick; const cur = b.def === 'sweet' ? b.next ?? b.pick : b.pick; if (!d.picks || b.def === 'oyster' || b.def === 'fortune') return { pick: b.pick, now: 1, best: 1 };
-    for (const q of d.picks) { const s = this.suits(b.def, q.id, w, by) * (q.serve && by.family ? 1 : 1); if (s > best) { best = s; pick = q.id; } } return { pick, now: this.suits(b.def, cur, w, by), best };
+    for (const q of d.picks) { const s = this.suits(b.def, q.id, w, by); if (s > best) { best = s; pick = q.id; } } return { pick, now: this.suits(b.def, cur, w, by), best };
   }
   /** Stalls whose setting looks wrong for the day ahead, worst first. The morning board shows up to three. */
   worthALook(): Placed[] { const f = this.forecast(), by = this.crowd(f).by, t = this.forecast(1), tb = this.pier.buildings.some((b) => b.def === 'sweet') ? each((k) => this.town.mix[k]) : by; const out: [number, Placed][] = []; for (const b of this.pier.buildings) { if (!DEF[b.def].picks || b.def === 'fortune') continue; if (b.def === 'oyster') { const want = this.guessOysters(f), have = OYSTERS[b.pick]; if (have > want * 1.9 || have < want * 0.55) out.push([0.6, b]); continue; } const q = b.def === 'sweet' ? this.bestPick(b, t, tb) : this.bestPick(b, f, by); if (q.best > q.now * 1.22) out.push([q.now / q.best, b]); } return out.sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]); }
@@ -256,7 +255,7 @@ export class Game {
     const hap = this.happening(); if (hap?.h.id === 'jug' && p.hap!.prep !== 'none' && R.cups >= 10) { const prize = q >= 1.1 ? 2 : q >= 0.9 ? 1 : 0, cash = Math.round(this.usual() * [0, 0.6, 1.4][prize] / 100) * 100; p.cash += cash; p.name = Math.min(99, p.name + [0, 3, 6][prize]); this.news.push({ k: 'jug', prize, cash }); if (prize === 2 && !w.flags.includes('jug')) w.flags.push('jug'); }
     if (day.g.weather.parts.includes('storm')) { L.storms++; const r = new Rng(mix(p.seed, p.day, 99)); const broken = new Set(p.broken); for (let i = 1; i < this.bays; i++) if (r.chance(0.13 * m.storm)) broken.add(i); const n = broken.size - p.broken.length; p.broken = [...broken]; if (n) this.news.push({ k: 'storm', planks: n }); }
     this.stories(R); this.check(R); const lesson = this.lesson(day);
-    return { report: R, wages, net: R.took - R.goods - R.extra * 0 - wages, nameFrom, nameTo: p.name, news: this.news, lesson, before, stockLeft: { lemons: day.stock.lemons, ice: p.ice, sugar: p.sugar, cups: p.cups }, hit, paid, helpers };
+    return { report: R, wages, net: R.took - R.goods - wages, nameFrom, nameTo: p.name, news: this.news, lesson, before, stockLeft: { lemons: day.stock.lemons, ice: p.ice, sugar: p.sugar, cups: p.cups }, hit, paid, helpers };
   }
   /** Moves on to the next morning. */
   next(): News[] {

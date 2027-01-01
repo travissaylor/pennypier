@@ -369,7 +369,7 @@ export class Day {
 
   private finish(): void {
     for (const v of this.visitors) this.leave(v); this.visitors = []; this.over = true; const R = this.report; R.took = this.took; R.goods = this.spent; let sum = 0; for (const m of R.moods) sum += m; R.mood = R.moods.length ? sum / R.moods.length : 50; let top = 0;
-    for (const l of this.lives) { R.by[l.p.id] = { sold: l.sold, took: l.took, cost: l.cost, heads: l.heads }; if (l.took > top) { top = l.took; R.best = l.p.id; } if (l.d.id === 'oyster') R.extra += 0; }
+    for (const l of this.lives) { R.by[l.p.id] = { sold: l.sold, took: l.took, cost: l.cost, heads: l.heads }; if (l.took > top) { top = l.took; R.best = l.p.id; } }
   }
   /** Runs the rest of the day without showing it. */
   runOut(): Report { while (!this.over) { this.step(); this.events.length = 0; } return this.report; }

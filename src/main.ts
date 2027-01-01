@@ -14,7 +14,7 @@ import { rideAlong, track } from './ui/track.ts';
 import { title } from './ui/title.ts';
 
 const root = document.getElementById('app')!, canvas = document.getElementById('pier') as HTMLCanvasElement, loading = document.getElementById('loading')!;
-const shelf = ((): Storage | null => { try { const k = 'pennypier.probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch { return null; } })();
+const shelf = ((): Storage | null => { try { void localStorage.length; return localStorage; } catch { return null; } })();
 async function start(): Promise<void> {
   await Promise.all([document.fonts.load("400 20px 'Pennypier Sign'"), document.fonts.load("700 20px 'Pennypier Sign'")]).catch(() => undefined);
   const app = new App(root, canvas, new Store(shelf)); (window as unknown as { pennypier: App }).pennypier = app;

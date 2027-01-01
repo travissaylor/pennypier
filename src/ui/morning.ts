@@ -1,5 +1,5 @@
 import type { App, Screen } from '../app/app.ts';
-import { isRide, DEF, OYSTERS } from '../sim/catalog.ts';
+import { DEF, OYSTERS } from '../sim/catalog.ts';
 import { STANCE, type Placed, type Stance } from '../sim/day.ts';
 import { HAPPENING } from '../sim/happenings.ts';
 import { HAND } from '../sim/hands.ts';
@@ -74,7 +74,7 @@ export function morning(app: App, open: { build: () => void; stall: (id: number)
   };
 
   // ---- Stalls ----
-  const by = g.crowd(f).by, pickRow = (b: Placed, look: boolean): HTMLElement => {
+  const pickRow = (b: Placed, look: boolean): HTMLElement => {
     const d = DEF[b.def], cur = b.def === 'sweet' ? b.next ?? b.pick : b.pick, q = d.picks!.find((x) => x.id === cur)!, who = b.id === p().post ? 'You' : b.hand ? HAND[b.hand].name.split(' ')[0] : '';
     return h(`div.pickrow${look ? '.look' : ''}`, null, h('button.tap', { onclick: () => open.stall(b.id), 'aria-label': d.name }, app.snap.building(b.def, b.level, b.paint)), h('div', null, h('div.row', null, h('b.grow', null, d.name), who ? h('small.soft', null, who) : null), h('div.small.soft', null, d.ask), h('div.opts', null, d.picks!.map((x) => h(`button.opt.tap${x.id === cur ? '.on' : ''}`, { onclick: () => { g.setPick(b.id, x.id); app.sound.play('tick'); app.changed(); draw(); } }, x.name))), h('div.small.soft', null, b.def === 'oyster' ? `${q.hint} ${cash(Math.round(OYSTERS[cur] * 185 * g.rates().oyster))} this morning.` : q.hint)));
   };
@@ -83,7 +83,7 @@ export function morning(app: App, open: { build: () => void; stall: (id: number)
     const L = look.map((id) => g.find(id)).filter((b): b is Placed => !!b); if (L.length) el.append(h('h3.sec', null, icon('eye'), 'Worth a look today'), ...L.map((b) => pickRow(b, true))); if (rest.length) { const n = rest.length; if (L.length && n > 1 && !all) el.append(h('button.btn.plain.wide.tap', { onclick: () => { all = true; draw(); } }, `Show the other ${n}`)); else el.append(...rest.map((b) => pickRow(b, false))); }
     return el;
   };
-  const first = g.worthALook().map((b) => b.id); void by; void isRide;
+  const first = g.worthALook().map((b) => b.id);
 
   // ---- The bill ----
   const bill = (): HTMLElement => h('div.page', null, h('div.small.soft', null, 'One poster a day. People tire of a poster they have just seen.'), POSTERS.filter((q) => q.id === 'plain' || g.knows(`poster:${q.id}`)).map((q) => { const x = g.posterFit(q.id, f), c = g.posterCost(q.id), on = p().poster === q.id, fit = !x.ready ? ['bad', 'Not ready'] : x.fresh < 0.55 ? ['bad', 'Seen it'] : x.suit >= 1 ? ['gold', 'Just the day'] : x.suit >= 0.7 ? ['', 'Suits today'] : x.suit >= 0.4 ? ['bad', 'Poor day for it'] : ['bad', 'Wrong day']; return h(`button.bill.tap${on ? '.on' : ''}`, { disabled: !x.ready || c > p().cash, onclick: () => { p().poster = q.id; app.sound.play('paste'); app.changed(); draw(); } }, h('b', null, q.name), h('span', null, q.id === 'plain' ? '' : c ? cash(c) : 'Free'), h('span.small', null, q.line, ' ', q.id === 'plain' ? null : h(`span.tag${fit[0] ? `.${fit[0]}` : ''}`, null, fit[1]), h('br'), !x.ready ? `Needs: ${q.needs.toLowerCase()}` : q.id === 'plain' ? '' : `Best for: ${q.when.toLowerCase()}`)); }));

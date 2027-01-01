@@ -21,6 +21,12 @@ describe('saves', () => {
     const s = unpack(pack(old))!; expect(s.v).toBe(VERSION); expect(s.world.parcels).toBe(0); expect(s.world.piers[0].cash).toBe(1234); expect(s.evening).toBeNull(); const h = new Game(s.world); h.stockFor(20); const d = h.open(); while (!d.over) d.step(); h.close(d); h.next(); expect(h.pier.day).toBe(2);
   });
   it('from a newer version, or another game, are left alone', () => { const s: Save = { app: 'pennypier', v: VERSION + 1, n: 1, when: 0, world: played().world, evening: null, first: 0 }; expect(unpack(pack(s))).toBeNull(); expect(unpack(pack({ ...s, v: VERSION, app: 'other' as never }))).toBeNull(); });
-  it('say so when the device refuses to keep them', () => { const b = new Box(), s = new Store(b); b.full = true; expect(s.save(played().world, null, 0)).toBe(false); expect(s.failed).toBe(true); b.full = false; expect(s.save(played().world, null, 0)).toBe(true); expect(s.failed).toBe(false); });
+  it('know when another window has played on', () => {
+    const b = new Box(), one = new Store(b); one.save(played(7, 100).world, null, 0); const two = new Store(b); two.load(); expect(two.behind).toBe(false); for (const c of [200, 300, 400]) two.save(played(7, c).world, null, 0);
+    expect(one.behind).toBe(true); expect(one.load()!.world.piers[0].cash).toBe(400); expect(one.behind).toBe(false); one.save(played(7, 500).world, null, 0); expect(two.behind).toBe(true);
+    // Starting again must not leave the other window holding the newer count.
+    one.wipe(); one.save(played(8, 1).world, null, 0); expect(two.behind).toBe(true);
+  });
+  it('say so when the device refuses to keep them', () => { const b = new Box(), s = new Store(b); b.full = true; expect(s.save(played().world, null, 0)).toBe(false); expect(s.failed).toBe(true); b.full = false; expect(s.save(played().world, null, 0)).toBe(true); expect(s.failed).toBe(false); expect(new Store(null).save(played().world, null, 0)).toBe(false); });
   it('keep settings apart from the game', () => { const b = new Box(), s = new Store(b); s.settings.music = 0.1; s.keep(); s.wipe(); expect(new Store(b).settings.music).toBe(0.1); });
 });
