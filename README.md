@@ -50,7 +50,7 @@ The first pier takes about four to six hours. After that there are four more tow
 
 After the first visit it also works with no connection.
 
-On an iPhone, the home screen copy and Safari keep separate progress. To carry a pier across, open **Settings** in one, copy your save, and load it in the other.
+On an iPhone, the home screen copy and Safari keep separate progress. To carry a game across, open the book and then **Settings**. Tap **Save a copy** in one and **Load a copy** in the other.
 
 ## Run it locally
 
