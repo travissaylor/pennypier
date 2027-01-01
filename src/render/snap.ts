@@ -20,7 +20,7 @@ export class Snap {
   private of(o: Object3D, from: [number, number, number], pad: number, ground?: number): ReturnType<Job['make']> { o.updateMatrixWorld(true); const box = new Box3().setFromObject(o); if (ground !== undefined) box.min.y = Math.max(box.min.y, ground - 0.15); return { o, box, from, pad }; }
   get busy(): boolean { return this.jobs.size > 0; }
   /** Takes a few pictures. Called between frames so that nothing stutters. */
-  work(ms = 5): void { const t = performance.now(); for (const j of this.jobs.values()) { this.shoot(j); this.jobs.delete(j.key); if (performance.now() - t > ms) break; } }
+  work(ms = 5): void { const t = performance.now(); for (const j of this.jobs.values()) { this.jobs.delete(j.key); this.shoot(j); if (performance.now() - t > ms) break; } }
   private shoot(j: Job): void {
     const { o, box, from, pad } = j.make(), gl = this.view.gl, mid = box.getCenter(new Vector3()), dir = new Vector3(...from).normalize(), c = this.cam; c.position.copy(mid).addScaledVector(dir, 40); c.up.set(0, 1, 0); c.lookAt(mid); c.updateMatrixWorld(); const inv = new Matrix4().copy(c.matrixWorld).invert(), v = new Vector3(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
     const r = (Math.max(x1 - x0, y1 - y0) / 2) * pad, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; c.left = cx - r; c.right = cx + r; c.bottom = cy - r; c.top = cy + r; c.updateProjectionMatrix();
