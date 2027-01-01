@@ -1,0 +1,19 @@
+// node tools/play/wake.mjs [engine...]: makes sure that the day cannot be left standing still, and that a press on a button that is being redrawn still counts.
+import { launch } from './lib.mjs'; const engines = process.argv.slice(2);
+await Promise.all((engines.length ? engines : ['chromium', 'webkit']).map(async (engine) => {
+  const P = await launch(engine, 'tall', { dpr: 1 }); let n = 0, bad = 0; const ok = (what, yes) => { n++; if (!yes) { bad++; console.log(`${engine} WRONG: ${what}`); } };
+  const day = async () => { await P.renew(); await P.open(); await P.say('Play'); await P.ev(() => { const a = window.pennypier; a.game.stockFor(60); a.set.speed = 1; a.open(); }); await P.wait(400); };
+  const runs = async () => { const t = () => P.ev(() => window.pennypier.day.t), a = await t(); await P.wait(700); return (await t()) > a; }, tell = (t) => P.ev((t) => dispatchEvent(new Event(t)), t);
+  const sight = (on, say) => P.ev(([on, say]) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !on }); if (say) document.dispatchEvent(new Event('visibilitychange')); }, [on, say]);
+  const resumes = async (what) => { ok(`${what}: it says that it is waiting`, await P.page.locator('.ticker', { hasText: 'Carry on' }).isVisible()); await P.tap('.speeds button:nth-child(2)'); ok(`${what}: the day goes on`, await runs()); };
+  await day(); ok('a day runs', await runs()); await sight(false, true); ok('it waits out of sight', !(await runs())); await sight(true, true); ok('it waits for the player', !(await runs())); await resumes('hidden and shown');
+  await day(); await tell('pagehide'); await tell('pageshow'); await resumes('pagehide and pageshow');
+  await day(); await sight(false, true); await sight(true, false); await tell('focus'); await resumes('only focus');
+  for (const seen of [true, false]) { await day(); await sight(false, true); await sight(seen, false); await P.tap('.speeds button:nth-child(2)'); ok(`only a finger, page ${seen ? 'shown' : 'still called hidden'}: the day goes on`, await runs()); }
+  await day(); await P.ev(() => { const v = window.pennypier.view, f = v.frame; v.frame = () => { v.frame = f; throw new Error('on purpose'); }; }); await P.wait(200); ok('one bad frame: the day goes on', await runs());
+  await day(); await P.ev(() => { const r = window.requestAnimationFrame; window.requestAnimationFrame = () => { window.requestAnimationFrame = r; return 0; }; }); await P.wait(2100); ok('a lost frame request: the day goes on', await runs());
+  await day(); await P.ev(() => { const a = window.pennypier; document.getElementById('pier').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, clientX: 200, clientY: 300 })); window.taps = 0; a.base.tap = () => { window.taps++; }; }); await P.page.touchscreen.tap(200, 350); ok('a finger that never left: the pier still answers', await P.ev(() => window.taps === 1));
+  // A press as long as a real one, on things that the day draws again several times a second.
+  for (const sel of ['.speeds button:nth-child(1)', '.hud .money b', '.hud .ticket b', '.cups b']) { let got = 0; for (let i = 0; i < 4; i++) { await P.ev((s) => { const a = window.pennypier; while (a.panels.length) a.pop(); a.paused = false; window.got = 0; document.querySelector(s).closest('button').addEventListener('click', () => { window.got = 1; }, { once: true }); }, sel); await P.wait(300); const q = await P.page.locator(sel).first().boundingBox(); await P.page.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await P.page.mouse.down(); await P.wait(200); await P.page.mouse.up(); got += await P.ev(() => window.got); } ok(`${sel}: ${got} of 4 presses counted`, got === 4); }
+  const real = P.errors.filter((e) => !/on purpose/.test(e)); for (const e of real.slice(0, 4)) console.log(engine, e); console.log(`${engine}: ${n} checks, ${bad} wrong, ${real.length} errors`); if (bad || real.length) process.exitCode = 1; await P.b.close();
+}));
