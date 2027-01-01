@@ -1,0 +1,45 @@
+import type { App, Screen } from '../app/app.ts';
+import { AWARD } from '../sim/awards.ts';
+import type { News } from '../sim/game.ts';
+import { HAPPENING } from '../sim/happenings.ts';
+import { KEEPSAKE } from '../sim/keepsakes.ts';
+import { townAt } from '../sim/towns.ts';
+import { WONDERS } from '../render/wonders.ts';
+import { PARCELS } from '../sim/parcels.ts';
+import { cash, h, icon, num, type Kid } from './h.ts';
+import { awning } from './parts.ts';
+import { describe } from './words.ts';
+
+export type Card = { main: News; more: News[] };
+/** Puts news into cards. What an event unlocks is told on the same card. Small things are left for the evening sheet. */
+export function cardsOf(list: readonly News[]): Card[] {
+  const out: Card[] = []; let last: Card | null = null; for (const n of list) { if (n.k === 'unlock') { if (last) last.more.push(n); else out.push((last = { main: n, more: [] })); continue; } if (n.k === 'storm' || n.k === 'slate' || (n.k === 'happen' && n.what !== 'soon')) continue; last = { main: n, more: [] }; out.push(last); }
+  return out.filter((c) => c.main.k !== 'award' || c.more.length).sort((a, b) => Number(a.main.k === 'coast') - Number(b.main.k === 'coast'));
+}
+const HAP_PIC: Record<string, string> = { rival: 'lemon', heat: 'sun', glut: 'lemons', school: 'crowd', storm: 'storm', fireworks: 'rocket', glutgull: 'fish', regatta: 'anchor', whale: 'whale', blight: 'crate', film: 'megaphone', liner: 'anchor', stars: 'star', jug: 'cup' };
+export const hapPic = (id: string): string => HAP_PIC[id] ?? 'calendar';
+export function pop(app: App, o: { kicker?: string; hero?: HTMLElement; title: string; body?: Kid; foot: Kid; big?: boolean; id: string; cls?: string }): Screen {
+  const box = h(`div.pop${o.cls ? `.${o.cls}` : ''}`, { role: 'dialog', 'aria-label': o.title }, awning(), h('div.in', null, h('div.lead', null, o.hero ? (o.hero.classList.add('hero'), o.hero) : null, o.kicker ? h('div.kicker', null, o.kicker) : null, h('h2', null, o.title)), h('div.rest', null, o.body)), h('div.foot', null, o.foot)), el = h('div.veil', null, box);
+  if (o.big && !app.set.calm) box.append(h('div.confetti', null, Array.from({ length: 26 }, (_, i) => h('i', { style: `left:${(i * 37) % 100}%;--d:${(i % 7) * 0.16}s;--c:${['#dd6248', '#e5ab45', '#3f7f77', '#86b9c9', '#e58aa0'][i % 5]};--r:${(i * 53) % 360}deg` })))); return { id: o.id, el };
+}
+/** Shows cards one after the other, and then whatever comes next. */
+export function newsCards(app: App, cards: Card[], then?: () => void): Screen | null {
+  if (!cards.length) return null; const g = app.game, [c, ...rest] = cards, n = c.main; let s!: Screen; const go = (): void => { app.pop(s); if (rest.length) app.push(newsCards(app, rest, then)); else if (!app.offer(then)) then?.(); }, ok = (t: string, cls = 'coral'): HTMLElement => h(`button.btn.${cls}.wide.big.tap`, { onclick: go }, rest.length ? `${t}` : t);
+  const gifts = c.more.map((m) => (m.k === 'unlock' ? describe(app, m.id) : null)).filter((x): x is NonNullable<typeof x> => !!x), list = gifts.map((d) => h('div.unlock', null, d.pic(), h('div', null, h('small.kick', null, d.kicker), h('br'), h('b', null, d.name), h('div.soft', null, d.about)))), extra = (ids: readonly string[] = []): Kid => ids.map((id) => { const [k, v] = id.split(':'); if (k === 'wonder') { const w = WONDERS.find((q) => q.id === v); return w ? h('div.unlock', null, app.snap.pic('star'), h('div', null, h('small.kick', null, 'Now on your pier'), h('br'), h('b', null, w.name), h('div.soft', null, w.line))) : null; } if (k === 'flag') return h('div.unlock', null, app.snap.pic('pier'), h('div', null, h('b', null, 'A new signal flag'), h('div.soft', null, 'It flies over your pier from now on.'))); return null; });
+  if (n.k === 'rung') { app.sound.play('goal'); s = pop(app, { id: 'news', kicker: 'Goal reached', hero: app.snap.pic('ticket'), title: n.goal.text, body: [n.goal.cash ? h('p.reward', null, icon('coins'), cash(n.goal.cash, true)) : null, list], foot: ok('Good') }); }
+  else if (n.k === 'prize') { app.sound.play('fanfare'); app.life.cheer(); const t = g.town, nx = t.stretches[n.stretch + 1]; s = pop(app, { id: 'news', cls: 'grand', big: true, kicker: `${t.stretches[n.stretch].name} is finished`, hero: app.snap.pic(['trumpet', 'horse', 'bulb', 'wheel', 'coaster'][n.stretch] ?? 'trumpet'), title: n.goal.text, body: [n.goal.cash ? h('p.reward', null, icon('coins'), cash(n.goal.cash, true)) : null, list, nx ? h('p', null, 'Next along the pier: ', h('b', null, nx.name), '.') : null], foot: ok('Wonderful') }); }
+  else if (n.k === 'story' || n.k === 'meet') { const r = g.regular(n.reg)!, ch = n.k === 'story' ? r.chapters[n.ch] : g.chapter(n.reg), done = n.k === 'story' && n.done; app.sound.play(done ? 'goal' : 'hello'); s = pop(app, { id: 'news', cls: 'person', kicker: done ? 'A promise kept' : n.k === 'meet' ? 'Someone new' : 'A word with you', hero: app.snap.person(r.face, r.kind, r.id), title: r.name, body: [n.k === 'meet' ? h('p.soft', null, r.who) : null, ch ? h('div.speech', null, done ? h('p', null, ch.thanks) : ch.says.map((t) => h('p', null, t))) : h('div.speech', null, r.idle[0]), done ? [ch?.cash ? h('p.reward', null, icon('coins'), cash(ch.cash, true)) : null, list, extra(ch?.gives)] : ch ? h('div.note.left', null, h('b', null, 'Hoping for: '), ch.ask) : null], foot: ok(done ? 'A pleasure' : 'We will see') }); }
+  else if (n.k === 'jug') { app.sound.play(n.prize ? 'fanfare' : 'paper'); s = pop(app, { id: 'news', big: n.prize === 2, kicker: 'The Golden Jug', hero: app.snap.pic(n.prize === 2 ? 'cup' : n.prize ? 'ribbon' : 'lemon'), title: ['Not this year', 'A ribbon!', 'You won the jug!'][n.prize], body: [h('p', null, ['The judge put her glass down very carefully and thanked you for your time.', 'Highly commended. She finished the glass.', 'She finished the glass, and then she finished yours.'][n.prize]), n.cash ? h('p.reward', null, icon('coins'), cash(n.cash, true)) : null, list], foot: ok('On we go') }); }
+  else if (n.k === 'award') { const a = AWARD[n.id]; app.sound.play('goal'); s = pop(app, { id: 'news', kicker: 'Achievement', hero: app.snap.pic(a.icon), title: a.name, body: [h('p', null, a.text), list], foot: ok('Good') }); }
+  else if (n.k === 'happen') { const H = HAPPENING[n.id], q = g.pier.hap, left = q ? q.start - g.pier.day : 0; app.sound.play('paper'); s = pop(app, { id: 'news', kicker: left > 1 ? `In ${left} days` : 'Tomorrow', hero: app.snap.pic(hapPic(n.id)), title: H.name, body: [h('p', null, H.news), h('p.soft', null, H.tip), h('p.small', null, 'You can get ready for it on the morning sheet.')], foot: ok('Good to know') }); }
+  else if (n.k === 'coast') { app.sound.play('fanfare'); app.life.cheer(); const t = townAt(g.world.coast, g.world.seed); s = pop(app, { id: 'news', cls: 'grand', big: true, kicker: 'The pier is finished', hero: app.snap.pic('map'), title: `The road to ${t.name} is open`, body: [h('p', null, t.line), h('p', null, `Everything here stays as you leave it. What you know, your keepsakes and your helpers can come with you. Look under Coast in the book when you are ready.`)], foot: ok('Wonderful') }); }
+  else if (n.k === 'parcel') { app.sound.play('goal'); const q = PARCELS[n.n]; s = pop(app, { id: 'news', kicker: `${num(q.at)} visitors, all told`, hero: app.snap.pic('crate'), title: 'A parcel for you', body: [h('p', null, q.note), list], foot: ok('How kind') }); }
+  else if (n.k === 'unlock') { const d = describe(app, n.id); if (!d) return newsCards(app, rest, then); app.sound.play('goal'); s = pop(app, { id: 'news', kicker: d.kicker, hero: d.pic(), title: d.name, body: [h('p', null, d.about), list], foot: ok('Good') }); }
+  else return newsCards(app, rest, then);
+  s.key = (k) => { if (k === 'Enter' || k === ' ' || k === 'Escape') { go(); return true; } return true; }; return s;
+}
+/** Choose one of three things to keep for good. */
+export function keepsake(app: App, then?: () => void): Screen {
+  const g = app.game, ids = g.world.offer[0].split(','); let pick = ''; const take = h('button.btn.coral.wide.big.tap', { disabled: true, onclick: () => { const kept = g.choose(pick); app.pop(s); if (kept) { app.sound.play('goal'); app.changed(); } if (!app.offer(then)) then?.(); } }, 'Choose one') as HTMLButtonElement, rows = ids.map((id) => { const k = KEEPSAKE[id], have = g.world.keepsakes[id]; const e: HTMLElement = h('button.unlock.keep.tap', { onclick: () => { pick = id; app.sound.play('tick'); rows.forEach((x) => x.classList.toggle('on', x === e)); take.disabled = false; take.textContent = 'Keep it'; } }, app.snap.pic(k.icon), h('div', null, h('b', null, k.name, have ? ` (you have ${have})` : ''), h('div.does', null, k.does), h('div.soft', null, k.line))); return e; });
+  const s = pop(app, { id: 'keepsake', kicker: 'For your trouble', title: 'Choose a keepsake', body: [h('p.soft', null, 'It works on every pier you ever build.'), rows], foot: take }); s.key = (k) => { const i = +k - 1; if (rows[i]) rows[i].click(); else if (k === 'Enter') take.click(); return true; }; return s;
+}
