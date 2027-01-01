@@ -31,6 +31,8 @@ export class Store {
   private peek(): number { let n = 0; for (const k of SLOTS) try { n = Math.max(n, +(/"n":(\d+)/.exec(this.box?.getItem(k)?.slice(0, 120) ?? '')?.[1] ?? 0)); } catch { /* Storage is closed to us. */ } return n; }
   /** Another window has saved since this one last did. */
   get behind(): boolean { return this.peek() > this.n; }
+  /** Goes to the front, for when the player has picked which game to keep. */
+  lead(): void { this.n = Math.max(this.n, this.peek()); }
   load(): Save | null { this.damaged = 0; let best: Save | null = null; for (const k of SLOTS) { let raw: string | null = null; try { raw = this.box?.getItem(k) ?? null; } catch { /* Storage is closed to us. */ } if (!raw) continue; const s = unpack(raw); if (!s) { this.damaged++; continue; } if (!best || s.n > best.n) best = s; } this.n = this.peek(); return best; }
   save(world: World, evening: Evening | null, first: number): boolean { const s: Save = { app: 'pennypier', v: VERSION, n: ++this.n, when: Date.now(), world, evening, first }; try { if (!this.box) throw new Error('nowhere to save'); this.box.setItem(SLOTS[this.n % SLOTS.length], pack(s)); this.failed = false; return true; } catch { this.failed = true; return false; } }
   keep(): void { try { this.box?.setItem(PREF, JSON.stringify(this.settings)); } catch { /* Nothing to be done. */ } }

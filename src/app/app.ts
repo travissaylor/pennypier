@@ -16,6 +16,7 @@ import { AWARD } from '../sim/awards.ts';
 import type { Cart } from '../ui/morning.ts';
 
 /** One thing on screen. The bottom one is where the player is, and panels stack on top of it. */
+const NO_CART = { spent: 0, got: { lemons: 0, sugar: 0, ice: 0, cups: 0 }, day: 0, town: -1 };
 export interface Screen { id: string; el: HTMLElement; /** Takes the right-hand side on a wide screen, and the bottom on a tall one. */ dock?: boolean; hud?: boolean; /** The day goes on behind it. */ live?: boolean; tick?: (dt: number) => void; tap?: (x: number, y: number) => void; /** Return true to keep the drag from moving the view. */ drag?: (x: number, y: number, dx: number, dy: number, first: boolean) => boolean; hover?: (x: number, y: number) => void; key?: (k: string) => boolean; leave?: () => void; event?: (e: Ev) => void; refresh?: () => void }
 type Hud = { el: HTMLElement; update: () => void };
 
@@ -27,7 +28,7 @@ export class App {
   screens!: { title: () => Screen; morning: () => Screen; day: () => Screen; evening: () => Screen };
   /** Opens the card of one building. */
   openStall!: (id: number) => void; openTrack!: () => void; openBook!: (tab: string) => void; openRide!: () => void;
-  cart: Cart = { spent: 0, got: { lemons: 0, sugar: 0, ice: 0, cups: 0 }, day: 0, town: -1 }; tab: 'mix' | 'stock' | 'stalls' | 'bill' = 'mix'; private newsRef: News[] | null = null; private newsAt = 0; private late = false;
+  cart: Cart = { ...NO_CART, got: { ...NO_CART.got } }; tab: 'mix' | 'stock' | 'stalls' | 'bill' = 'mix'; private newsRef: News[] | null = null; private newsAt = 0; private late = false;
   constructor(readonly root: HTMLElement, canvas: HTMLCanvasElement, store: Store) {
     this.store = store; this.sound = new Sound(); this.view = new View(canvas); this.life = new Life(this.view); this.rails = new Rails(this.view); this.snap = new Snap(this.view); const s = store.load(); this.game = new Game(s?.world ?? newWorld((Math.random() * 2 ** 31) >>> 0)); if (s) { this.fresh = false; this.evening = s.evening; this.first = s.first; } this.view.who = (id) => this.game.regular(id)?.face ?? null; this.apply(); this.listen(canvas); this.size();
     this.life.onThunder = () => this.sound.play('thunder'); this.life.onBurst = () => this.sound.play('firework', 0.6); this.rails.onSplash = (x, y, z) => { this.life.marks.burst(x, y, z, 26, { hex: [0xffffff, 0xd8eef0, 0x9fd3dc], speed: 3.4, up: 3.6, size: 0.17, life: 0.9, fall: 9 }); this.sound.play('splash', 0.6); };
@@ -86,8 +87,11 @@ export class App {
     const was = this.store.failed, ok = this.store.save(this.game.world, this.evening, this.first); if (!ok && !was) setTimeout(() => this.toast('This browser is not keeping your game. Save a copy in Settings before you close it.'), 900); return ok;
   }
   /** Takes up the game that another window has carried further, so that neither one goes over the other. */
-  private follow(): boolean { const s = this.store.load(); if (!s) return false; this.game = new Game(s.world); this.evening = s.evening; this.first = s.first; this.day = null; this.fresh = false; this.view.forget(); return true; }
-  replace(g: Game, evening: Evening | null, first: number): void { this.game = g; this.evening = evening; this.first = first; this.day = null; this.fresh = false; this.view.forget(); this.keep(); }
+  private follow(): boolean { const s = this.store.load(); if (!s) return false; this.take(new Game(s.world), s.evening, s.first); return true; }
+  /** Changes to another game, one that the player picked, so it counts as the newest. */
+  replace(g: Game, evening: Evening | null, first: number): void { this.take(g, evening, first); this.store.lead(); this.late = false; this.keep(); }
+  /** Nothing of the last game may stay behind, least of all what was bought in it this morning. */
+  private take(g: Game, evening: Evening | null, first: number): void { this.game = g; this.evening = evening; this.first = first; this.day = null; this.fresh = false; this.cart = { ...NO_CART, got: { ...NO_CART.got } }; this.view.forget(); }
 
   /** The page is going out of sight. The pier waits. */
   away(): void { if (this.day) this.paused = true; if (this.base?.id !== 'title') this.keep(); this.store.keep(); this.sound.rest(); this.stopped = true; }
