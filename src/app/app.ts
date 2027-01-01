@@ -4,6 +4,7 @@ import { clamp } from '../sim/rng.ts';
 import { Life } from '../render/life.ts';
 import { Rails } from '../render/track.ts';
 import { resign } from '../render/signs.ts';
+import { heard, SHADE } from '../render/probe.ts';
 import { Snap } from '../render/snap.ts';
 import { View, type Built } from '../render/view.ts';
 import { Sound } from './sound.ts';
@@ -19,6 +20,8 @@ export interface Screen { id: string; el: HTMLElement; /** Takes the right-hand 
 type Hud = { el: HTMLElement; update: () => void };
 
 export class App {
+  /** How the shadows are being looked up on this device. */
+  readonly shade = `${SHADE} ${JSON.stringify(heard)}`;
   store: Store; sound: Sound; view: View; life: Life; rails: Rails; snap: Snap; game: Game; day: Day | null = null; evening: Evening | null = null; first = Date.now(); fresh = true; paused = false; base: Screen | null = null; panels: Screen[] = []; hud: Hud | null = null; private acc = 0; private last = 0; private saveIn = 0; private dayin = 0; hour = 9; private hourTo = 9; private night = 0; stopped = false; side = 372; slow = 0; frames = 0; private ease = 0;
   /** Filled in by main.ts, so that the screens can point at one another without a tangle of imports. */
   screens!: { title: () => Screen; morning: () => Screen; day: () => Screen; evening: () => Screen };

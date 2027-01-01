@@ -24,7 +24,7 @@ describe('a day', () => {
     const slow = watch(1, 60); expect(watch(3, 60)).toBe(slow); expect(watch(1, 17)).toBe(slow); expect(watch(2, 144)).toBe(slow);
   });
   it('picks up exactly where it was left, moves included', () => {
-    const g = ready(), d = g.open(); run(d, 150); g.act(d, { k: 'bell' }); run(d, 260); g.act(d, { k: 'price', to: 60 } as never); run(d, 330); g.world.run!.t = d.t;
+    const g = ready(), d = g.open(); run(d, 150); g.act(d, { k: 'bell' }); run(d, 260); g.act(d, { k: 'price', cents: 60 }); run(d, 330); g.world.run!.t = d.t;
     const again = new Game(JSON.parse(JSON.stringify(g.world)) as World), e = again.resume()!; expect(facts(e)).toBe(facts(d)); run(d); run(e); expect(facts(e)).toBe(facts(d)); expect(JSON.stringify(again.close(e).report)).toBe(JSON.stringify(g.close(d).report));
   });
   it('sells no more than was in stock, and takes only what was paid', () => { const g = ready(), before = g.canPour().cups, d = run(g.open()); expect(d.report.cups).toBeGreaterThan(5); expect(d.report.cups).toBeLessThanOrEqual(before); expect(Math.min(d.stock.lemons, d.stock.sugar, d.stock.ice, d.stock.cups)).toBeGreaterThanOrEqual(0); const by = Object.values(d.report.by).reduce((a, b) => a + b.took, 0); expect(Math.abs(by - d.report.took)).toBeLessThan(1); });

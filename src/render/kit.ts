@@ -9,6 +9,17 @@ export const C = {
 } as const;
 
 const V = new Vector3(), W = new Vector3(), N = new Vector3();
+/** A set of small whole numbers that can be filled and emptied quickly: which little cubes of space have something in them. */
+class Cells {
+  private slot = new Int32Array(1 << 15).fill(-1); private mask = (1 << 15) - 1; private n = 0;
+  clear(): void { if (this.slot.length > 1 << 18) { this.slot = new Int32Array(1 << 15); this.mask = (1 << 15) - 1; } this.slot.fill(-1); this.n = 0; }
+  add(k: number): void { const S = this.slot, m = this.mask; let i = Math.imul(k, 0x9e3779b1) >>> 7 & m; for (let q = S[i]; q !== -1; q = S[i]) { if (q === k) return; i = (i + 1) & m; } S[i] = k; if (++this.n * 2 > m) this.grow(); }
+  has(k: number): boolean { const S = this.slot, m = this.mask; let i = Math.imul(k, 0x9e3779b1) >>> 7 & m; for (let q = S[i]; q !== -1; q = S[i]) { if (q === k) return true; i = (i + 1) & m; } return false; }
+  private grow(): void { const old = this.slot; this.slot = new Int32Array(old.length * 2).fill(-1); this.mask = this.slot.length - 1; this.n = 0; for (const k of old) if (k !== -1) this.add(k); }
+}
+const NEAR = new Cells(), cell = (x: number, y: number, z: number): number => ((x + 1024) & 2047) << 21 | ((z + 1024) & 2047) << 10 | ((y + 512) & 1023);
+const LOOK = new Float64Array(39); let LOOKS = 0; for (let i = 0; i < 13; i++) { const y = 1 - ((i + 0.5) / 13) * 0.92, r = Math.sqrt(1 - y * y), t = i * 2.39996; LOOK[i * 3] = Math.cos(t) * r; LOOK[i * 3 + 1] = y; LOOK[i * 3 + 2] = Math.sin(t) * r; LOOKS += y; }
+
 /** Builds small painted models out of turned and planed parts, and merges them into one mesh. */
 export class Kit {
   /** Turned down while building the plainer figures that are drawn from far away and as shadows. */
@@ -106,14 +117,25 @@ export class Kit {
   bulbs(a: [number, number, number], b: [number, number, number], n: number, sag = 0, hex: number = C.bulb, r = 0.05): this { this.ink(C.iron); return this.swag(a, b, sag, n, (k) => { k.ink(hex, M.bulb).ball(0, -r, 0, r, 6); }, sag ? 0.01 : 0); }
 
   /** Darkens corners and undersides by looking for anything close by. */
-  bake(ground = true, reach = 1.1, strength = 0.85): this {
-    const P = this.p, I = this.i, S = 0.12, vox = new Set<number>(), key = (x: number, y: number, z: number) => (Math.floor(x / S) + 512) * 1048576 + (Math.floor(y / S) + 512) * 1024 + Math.floor(z / S) + 512, a = new Vector3(), b = new Vector3(), c = new Vector3();
-    for (let q = 0; q < I.length; q += 3) { a.fromArray(P, I[q] * 3); b.fromArray(P, I[q + 1] * 3).sub(a); c.fromArray(P, I[q + 2] * 3).sub(a); const n = Math.min(60, Math.ceil(Math.max(b.length(), c.length(), b.distanceTo(c)) / (S * 0.8))); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const s = i / n, t = j / n; vox.add(key(a.x + b.x * s + c.x * t, a.y + b.y * s + c.y * t, a.z + b.z * s + c.z * t)); } }
-    const dirs: Vector3[] = []; for (let i = 0; i < 13; i++) { const y = 1 - ((i + 0.5) / 13) * 0.92, r = Math.sqrt(1 - y * y), t = i * 2.39996; dirs.push(new Vector3(Math.cos(t) * r, y, Math.sin(t) * r)); }
-    const seen = new Map<string, number>(), n = new Vector3(), up = new Vector3(), tx = new Vector3(), tz = new Vector3(), d = new Vector3(), steps = Math.floor(reach / S);
+  bake(ground = true, reach = 1.1, strength = 0.85, S = 0.12): this {
+    const P = this.p, I = this.i, N = this.n, steps = Math.floor(reach / S), E = 1 / S; NEAR.clear();
+    for (let q = 0; q < I.length; q += 3) {
+      // Rows run across the shortest side, so that a long thin board takes few of them.
+      let u = I[q] * 3, v = I[q + 1] * 3, w = I[q + 2] * 3; const e = (a: number, b: number): number => (P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2, uv = e(u, v), vw = e(v, w), wu = e(w, u);
+      if (uv <= vw && uv <= wu) { const o = u; u = w; w = v; v = o; } else if (wu <= vw && wu <= uv) { const o = u; u = v; v = w; w = o; }
+      const ax = P[u], ay = P[u + 1], az = P[u + 2], bx = P[v] - ax, by = P[v + 1] - ay, bz = P[v + 2] - az, cx = P[w] - P[v], cy = P[w + 1] - P[v + 1], cz = P[w + 2] - P[v + 2], n = Math.min(240, Math.ceil(Math.sqrt(Math.max(uv, vw, wu)) * E * 1.25)), short = Math.sqrt(Math.min(uv, vw, wu)) * E * 1.25; let was = -1;
+      for (let i = 0; i <= n; i++) { const s = n ? i / n : 0, x = ax + bx * s, y = ay + by * s, z = az + bz * s, m = Math.ceil(short * s); for (let j = 0; j <= m; j++) { const t = m ? (j / m) * s : 0, k = cell(Math.floor((x + cx * t) * E), Math.floor((y + cy * t) * E), Math.floor((z + cz * t) * E)); if (k !== was) NEAR.add(was = k); } }
+    }
+    const seen = new Map<number, number>();
     for (let v = 0; v < P.length / 3; v++) {
-      n.fromArray(this.n, v * 3).normalize(); const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], id = `${(x * 40) | 0},${(y * 40) | 0},${(z * 40) | 0},${Math.round(n.x * 3)},${Math.round(n.y * 3)},${Math.round(n.z * 3)}`; let ao = seen.get(id);
-      if (ao === undefined) { up.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0); tx.crossVectors(up, n).normalize(); tz.crossVectors(n, tx); let hit = 0, all = 0; for (const q of dirs) { d.set(0, 0, 0).addScaledVector(tx, q.x).addScaledVector(n, q.y).addScaledVector(tz, q.z); all += q.y; for (let s = 1.7; s < steps; s++) { const h = s * S, py = y + d.y * h; if ((ground && py < -0.02) || vox.has(key(x + d.x * h, py, z + d.z * h))) { hit += q.y * (1 - s / steps) ** 0.8; break; } } } ao = 1 - strength * Math.min(1, (hit / all) * 1.15); seen.set(id, ao); }
+      let nx = N[v * 3], ny = N[v * 3 + 1], nz = N[v * 3 + 2]; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
+      const id = ((((x * 40) | 0) + 32768) * 65536 + (((z * 40) | 0) + 32768)) * 1048576 + ((((y * 40) | 0) + 1024) & 2047) * 512 + (Math.round(nx * 3) + 3) * 64 + (Math.round(ny * 3) + 3) * 8 + Math.round(nz * 3) + 3; let ao = seen.get(id);
+      if (ao === undefined) {
+        // Two directions along the surface, then thirteen looks away from it.
+        const flat = Math.abs(ny) > 0.9, ux = flat ? 1 : 0, uy = flat ? 0 : 1; let tx = uy * nz, ty = -ux * nz, tz = ux * ny - uy * nx; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl; const sx = ny * tz - nz * ty, sy = nz * tx - nx * tz, sz = nx * ty - ny * tx; let hit = 0;
+        for (let k = 0; k < 13; k++) { const a = LOOK[k * 3], b = LOOK[k * 3 + 1], c = LOOK[k * 3 + 2], dx = tx * a + nx * b + sx * c, dy = ty * a + ny * b + sy * c, dz = tz * a + nz * b + sz * c; for (let s = 1.7; s < steps; s++) { const h = s * S, py = y + dy * h; if ((ground && py < -0.02) || NEAR.has(cell(Math.floor((x + dx * h) * E), Math.floor(py * E), Math.floor((z + dz * h) * E)))) { hit += b * (1 - s / steps) ** 0.8; break; } } }
+        ao = 1 - strength * Math.min(1, (hit / LOOKS) * 1.15); seen.set(id, ao);
+      }
       this.c[v * 4 + 3] = ao;
     }
     return this;

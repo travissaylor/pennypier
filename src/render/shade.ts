@@ -1,19 +1,23 @@
 import { AdditiveBlending, DataTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, NotEqualStencilFunc, ReplaceStencilOp, RepeatWrapping, RGBAFormat, ShaderMaterial, Texture, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three';
 import { Rng } from '../sim/rng.ts';
+import { SHADE } from './probe.ts';
 
 /** One set of dials for the whole picture. Every material points at these. */
 export const U = {
   uTime: { value: 0 }, uSun: { value: new Vector3(0.4, 0.8, 0.4) }, uSunCol: { value: new Vector3(1.6, 1.4, 1.1) }, uSky: { value: new Vector3(0.6, 0.7, 0.8) }, uGround: { value: new Vector3(0.4, 0.35, 0.3) }, uFogCol: { value: new Vector3(0.7, 0.8, 0.85) }, uFog: { value: new Vector2(60, 0.004) },
   uNight: { value: 0 }, uLampOn: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.4 }, uCloud: { value: 0.25 }, uExpo: { value: 1 }, uDetail: { value: null as Texture | null }, uSigns: { value: null as Texture | null }, uLamps: { value: null as Texture | null }, uMarks: { value: null as Texture | null }, uRect: { value: new Vector4(-16, -20, 32, 120) },
-  uShadow: { value: null as Texture | null }, uShadowMat: { value: new Matrix4() }, uShadowOn: { value: 1 }, uTexel: { value: 1 / 2048 }, uFocus: { value: new Vector3() }, uShallow: { value: new Vector3(0.36, 0.74, 0.69) }, uDeep: { value: new Vector3(0.11, 0.41, 0.52) }, uSand: { value: new Vector3(0.91, 0.83, 0.63) }, uGlint: { value: 1 }, uFlash: { value: 0 }, uShoreZ: { value: 0 },
+  uShadow: { value: null as Texture | null }, uShadowMat: { value: new Matrix4() }, uShadowOn: { value: SHADE === 'none' ? 0 : 1 }, uTexel: { value: 1 / 2048 }, uFocus: { value: new Vector3() }, uShallow: { value: new Vector3(0.36, 0.74, 0.69) }, uDeep: { value: new Vector3(0.11, 0.41, 0.52) }, uSand: { value: new Vector3(0.91, 0.83, 0.63) }, uGlint: { value: 1 }, uFlash: { value: 0 }, uShoreZ: { value: 0 },
 };
 const uniforms = `
 uniform float uTime,uNight,uLampOn,uWet,uWind,uCloud,uExpo,uShadowOn,uTexel,uGlint,uFlash,uShoreZ; uniform vec3 uSun,uSunCol,uSky,uGround,uFogCol,uFocus,uShallow,uDeep,uSand; uniform vec2 uFog; uniform vec4 uRect; uniform mat4 uShadowMat;
-uniform sampler2D uDetail,uSigns,uLamps,uMarks; uniform highp sampler2DShadow uShadow;`;
+uniform sampler2D uDetail,uSigns,uLamps,uMarks; uniform highp ${SHADE === 'chip' ? 'sampler2DShadow' : 'sampler2D'} uShadow;`;
+/** Five soft looks by the chip, or nine plain ones weighed by hand. */
+const CHIP = 'float a=texture(uShadow,s)*2.; a+=texture(uShadow,vec3(s.xy+vec2(t,t*.4),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(-t*.4,t),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(-t,-t*.4),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(t*.4,-t),s.z)); return a/6.;';
+const HAND = 'vec2 g=s.xy/uTexel-.5, c=floor(g+.5), f=g+.5-c; ivec2 o=ivec2(c); float a=0.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ float w=(x<0?1.-f.x:x>0?f.x:1.)*(y<0?1.-f.y:y>0?f.y:1.); a+=w*step(s.z,texelFetch(uShadow,o+ivec2(x,y),0).r); } return a*.25;';
 /** Shared by everything that is lit: shadow, lamp light, haze and the way film sees color. */
 export const LIGHT = `
 vec3 lin(vec3 c){ return c*c*(c*0.305306+0.682171)+c*0.012523; }
-float shadowAt(vec3 P, vec3 N){ if(uShadowOn<.5) return 1.; vec4 q=uShadowMat*vec4(P+N*0.045,1.); vec3 s=q.xyz/q.w; if(s.x<.002||s.y<.002||s.x>.998||s.y>.998||s.z>1.) return 1.; float t=uTexel*1.15; s.z-=0.0009; float a=texture(uShadow,s)*2.; a+=texture(uShadow,vec3(s.xy+vec2(t,t*.4),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(-t*.4,t),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(-t,-t*.4),s.z)); a+=texture(uShadow,vec3(s.xy+vec2(t*.4,-t),s.z)); return a/6.; }
+float shadowAt(vec3 P, vec3 N){ if(uShadowOn<.5) return 1.; vec4 q=uShadowMat*vec4(P+N*0.045,1.); vec3 s=q.xyz/q.w; if(s.x<.002||s.y<.002||s.x>.998||s.y>.998||s.z>1.) return 1.; float t=uTexel*1.15; s.z-=0.0009; ${SHADE==='chip'?CHIP:HAND} }
 vec2 mapUv(vec3 P){ return vec2((P.x-uRect.x)/uRect.z, (-P.z-uRect.y)/uRect.w); }
 vec3 lampAt(vec3 P, vec3 N){ if(uLampOn<.01) return vec3(0.); vec3 c=texture(uLamps,mapUv(P+vec3(N.x,0.,N.z)*.7)).rgb; float up=.62+.38*N.y; float h=exp(-max(0.,P.y-2.6)*.42); vec3 l=c*c*up*h*uLampOn*2.3; return l/(1.+.28*max(l.r,l.g)); }
 float cloudAt(vec3 P){ float n=texture(uDetail,P.xz*.0045+uTime*vec2(.0016,.0009)).g; return 1.-uCloud*smoothstep(.42,.66,n); }

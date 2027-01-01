@@ -8,11 +8,12 @@ import { PAINTS, type Game } from '../sim/game.ts';
 import type { Regular } from '../sim/regulars.ts';
 import type { Town } from '../sim/towns.ts';
 import type { Sky } from '../sim/weather.ts';
-import { C } from './kit.ts';
+import { C, Kit } from './kit.ts';
 import { Light } from './light.ts';
 import { dress, MODELS, type Model, type Move } from './models.ts';
 import { Crowd, dressed, faceLook, type Look } from './people.ts';
 import { deck, EDGE, gate, HALF_LEN, SAND_Y, SEA_Y, shore } from './scenery.ts';
+import { SHADE } from './probe.ts';
 import { caster, detail, haloMaterial, lit, sandMaterial, seaMaterial, skyMaterial, U, type Lit } from './shade.ts';
 import { signTexture } from './signs.ts';
 
@@ -36,15 +37,17 @@ export class View {
   jolt(): void { if (!this.calm) this.shake = 1; }
   constructor(readonly canvas: HTMLCanvasElement, opts: { keep?: boolean } = {}) {
     this.gl = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.keep, alpha: false }); this.gl.outputColorSpace = LinearSRGBColorSpace; this.gl.toneMapping = NoToneMapping; this.gl.autoClear = false; this.gl.info.autoReset = false; this.gl.setClearColor(new Color(0x9fc9cc), 1);
-    U.uDetail.value = detail(); U.uSigns.value = signTexture(); this.shadow = new WebGLRenderTarget(this.shadowSize, this.shadowSize, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true, stencilBuffer: false }); const d = new DepthTexture(this.shadowSize, this.shadowSize, UnsignedIntType); d.compareFunction = LessEqualCompare; d.minFilter = LinearFilter; d.magFilter = LinearFilter; this.shadow.depthTexture = d; this.gl.initRenderTarget(this.shadow); U.uShadow.value = d; U.uTexel.value = 1 / this.shadowSize; this.sun.layers.set(1);
+    U.uDetail.value = detail(); U.uSigns.value = signTexture(); this.shadow = new WebGLRenderTarget(this.shadowSize, this.shadowSize, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true, stencilBuffer: false }); const d = new DepthTexture(this.shadowSize, this.shadowSize, UnsignedIntType); if (SHADE === 'chip') { d.compareFunction = LessEqualCompare; d.minFilter = LinearFilter; d.magFilter = LinearFilter; } else { d.minFilter = NearestFilter; d.magFilter = NearestFilter; } this.shadow.depthTexture = d; this.gl.initRenderTarget(this.shadow); U.uShadow.value = d; U.uTexel.value = 1 / this.shadowSize; this.sun.layers.set(1);
     this.lamps = document.createElement('canvas'); this.lamps.width = 128; this.lamps.height = 512; this.marks = document.createElement('canvas'); this.marks.width = 256; this.marks.height = 1024; this.lampTex = new CanvasTexture(this.lamps); this.markTex = new CanvasTexture(this.marks); for (const t of [this.lampTex, this.markTex]) { t.minFilter = LinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = false; } U.uLamps.value = this.lampTex; U.uMarks.value = this.markTex;
-    const sea = new Mesh(new PlaneGeometry(520, 520), seaMaterial()); sea.rotation.x = -Math.PI / 2; sea.position.set(0, SEA_Y, -130); sea.renderOrder = 1; const sand = new Mesh(new PlaneGeometry(200, 40), sandMaterial()); sand.rotation.x = -Math.PI / 2; sand.position.set(0, SAND_Y, 4); sand.renderOrder = 0; this.scene.add(sea, sand); this.dome = new Mesh(new SphereGeometry(10, 24, 16), this.sky); this.dome.renderOrder = -1; this.dome.frustumCulled = false; this.dome.visible = false; this.scene.add(this.dome); this.crowd = new Crowd(this.scene);
+    const sea = new Mesh(new PlaneGeometry(520, 520), seaMaterial()); sea.rotation.x = -Math.PI / 2; sea.position.set(0, SEA_Y, -130); sea.renderOrder = 1; const sand = new Mesh(new PlaneGeometry(200, 40), sandMaterial()); sand.rotation.x = -Math.PI / 2; sand.position.set(0, SAND_Y, 4); sand.renderOrder = 0; this.scene.add(sea, sand); this.dome = new Mesh(new SphereGeometry(10, 24, 16), this.sky); this.dome.renderOrder = -1; this.dome.frustumCulled = false; this.dome.visible = false; this.scene.add(this.dome); this.crowd = new Crowd(this.scene); this.warm();
   }
+  /** Hands every shader to the graphics driver at once, so that it can work on them while the models are being made. */
+  private warm(): void { const s = new Scene(), g = new Kit().box(0, 0, 0, 1, 1, 1).geometry(), all = [this.mat, this.depth, this.haloMat, this.sky].map((m) => new Mesh(g, m)); s.add(...all); this.dome.visible = true; try { this.gl.compile(s, this.cam); this.gl.compile(this.scene, this.cam); } catch { /* They will be made when they are first drawn. */ } this.dome.visible = false; g.dispose(); }
   // ---- The place ----
 
   setTown(town: Town): void {
     this.town = town; const c = (h: number) => { const q = new Color(h); return [q.r, q.g, q.b] as const; }; U.uShallow.value.set(...c(town.look.sea)); U.uDeep.value.set(...c(town.look.deep)); U.uSand.value.set(...c(town.look.sand)); U.uShoreZ.value = 6;
-    for (const m of [this.backdrop, this.arch]) if (m) { this.scene.remove(m); m.traverse((o) => (o as Mesh).geometry?.dispose()); } const s = shore(town); this.backdrop = new Object3D(); s.still.bake(false, 0.9, 0.7).pieces((x, z) => (z > 17 ? (x < 0 ? 5 : 6) : Math.abs(x) < 7.6 ? 0 : (x < 0 ? 1 : 2) + (Math.abs(x) > 18 ? 2 : 0)), 7).forEach((k, i) => { if (!k.i.length) return; const m = this.solid(k.geometry()); if (i > 2) m.layers.disable(1); this.backdrop!.add(m); }); this.glow = s.glow; const ga = gate(town.look.trim, 1).bake(); this.arch = this.solid(ga.geometry()); this.halo(s.still.halo(), this.backdrop); this.halo(ga.halo(), this.arch); this.scene.add(this.backdrop, this.arch); this.deckKey = ''; this.lampKey = ''; this.seen.clear();
+    for (const m of [this.backdrop, this.arch]) if (m) { this.scene.remove(m); m.traverse((o) => (o as Mesh).geometry?.dispose()); } const s = shore(town); this.backdrop = new Object3D(); s.still.bake(false, 0.9, 0.7, 0.18).pieces((x, z) => (z > 17 ? (x < 0 ? 5 : 6) : Math.abs(x) < 7.6 ? 0 : (x < 0 ? 1 : 2) + (Math.abs(x) > 18 ? 2 : 0)), 7).forEach((k, i) => { if (!k.i.length) return; const m = this.solid(k.geometry()); if (i > 2) m.layers.disable(1); this.backdrop!.add(m); }); this.glow = s.glow; const ga = gate(town.look.trim, 1).bake(); this.arch = this.solid(ga.geometry()); this.halo(s.still.halo(), this.backdrop); this.halo(ga.halo(), this.arch); this.scene.add(this.backdrop, this.arch); this.deckKey = ''; this.lampKey = ''; this.seen.clear();
   }
   halo(g: BufferGeometry | null, to: Object3D): void { if (!g) return; const m = new Mesh(g, this.haloMat); m.renderOrder = 20; m.visible = this.light.bulbs > 0.02; this.halos.push(m); to.add(m); }
   solid(g: BufferGeometry, m: ShaderMaterial = this.mat): Mesh { const q = new Mesh(g, m); q.layers.enable(1); return q; }

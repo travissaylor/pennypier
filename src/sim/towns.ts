@@ -77,7 +77,7 @@ const FIRST: Stretch[] = [
     g('e4', '$2,600 in a day', 'Take $2,600 in one day', 'takeDay', 260000, ['tower', 'boats'], usd(1500)),
     g('e5', 'Good name 70', 'Earn a good name of 70', 'name', 70, ['hand:wilhelmina'], usd(1500)),
     g('e6', 'Thrill of 72', 'Reach a thrill of 72 on your coaster', 'thrill', 72, ['screw', 'illumination'], usd(2000)),
-  ], prize: g('e', 'Grand Illumination', 'Light all one thousand bulbs', 'work:illumination', 1, ['coast']) },
+  ], prize: g('e', '1,000 bulbs', 'Light all one thousand bulbs', 'work:illumination', 1, ['coast']) },
 ];
 
 const quick = (i: number, name: string, cost: number, goals: Goal[], prize: Goal): Stretch => ({ name, cost, rungs: goals.map((x, j) => ({ ...x, id: `${i}${j}` })), prize: { ...prize, id: `${i}p` } });
