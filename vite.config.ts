@@ -13,9 +13,12 @@ const offline = (out = 'dist'): Plugin => ({
   },
 });
 
+/** three.js asks that its notice travels with every copy, and minifying drops it. */
+const notice = (): Plugin => ({ name: 'notice', apply: 'build', generateBundle(_, bundle) { const text = readFileSync('node_modules/three/LICENSE', 'utf8').trim(); for (const f of Object.values(bundle)) if (f.type === 'chunk' && f.isEntry) f.code += `\n/*! Includes three.js. ${text} */\n`; } });
+
 export default defineConfig({
   base: '/pennypier/',
   build: { target: 'es2022', chunkSizeWarningLimit: 1300, assetsInlineLimit: 0 },
-  plugins: [offline()],
+  plugins: [notice(), offline()],
   test: { include: ['tests/**/*.test.ts'], testTimeout: 120000, maxWorkers: 4 },
 } as Parameters<typeof defineConfig>[0]);
